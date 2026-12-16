@@ -3,7 +3,7 @@ import { Plus, FileText, Trash2, ArrowRight, Briefcase, Users, TrendingUp } from
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatInr, formatNumber } from '../lib/format';
+import { formatDate, formatInr, formatNumber, futureIsoDate } from '../lib/format';
 import {
   Button,
   DataTable,
@@ -34,14 +34,14 @@ export default function SalesCrmPage() {
   });
 
   const [soOpen, setSoOpen] = useState(false);
-  const [soForm, setSoForm] = useState({
+  const [soForm, setSoForm] = useState(() => ({
     customerId: '',
     productSku: 'NX-VLV-100',
     productName: 'Nexora Servo Control Valve NV-100',
     qty: 25,
     unitPrice: 18900,
-    deliveryDate: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
-  });
+    deliveryDate: futureIsoDate(10),
+  }));
 
   const [leadOpen, setLeadOpen] = useState(false);
   const [leadForm, setLeadForm] = useState({

@@ -99,7 +99,7 @@ router.patch(
     const lead = await Lead.findByIdAndUpdate(
       req.params.id,
       { stage: req.body.stage },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!lead) throw new ApiError(404, 'LEAD_NOT_FOUND', 'Lead not found');
     res.json({ lead });
@@ -148,7 +148,7 @@ router.patch(
     const order = await SalesOrder.findByIdAndUpdate(
       req.params.id,
       { status: req.body.status },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!order) throw new ApiError(404, 'SO_NOT_FOUND', 'Sales order not found');
     res.json({ order });

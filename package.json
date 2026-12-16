@@ -11,6 +11,7 @@
     "test:client": "npm --prefix client test",
     "test": "npm run test:server && npm run test:client",
     "build": "npm --prefix client run build",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
     "check:env": "npm --prefix server run check:env",
     "licenses:inventory": "node scripts/generate-license-inventory.mjs"
   }

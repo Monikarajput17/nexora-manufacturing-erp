@@ -3,7 +3,7 @@ import { Plus, PackageCheck, Trash2, ShoppingBag, Building2, CheckCircle2 } from
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatInr, formatNumber } from '../lib/format';
+import { formatDate, formatInr, formatNumber, futureIsoDate } from '../lib/format';
 import {
   Button,
   DataTable,
@@ -35,13 +35,13 @@ export default function ProcurementPage() {
   });
 
   const [poOpen, setPoOpen] = useState(false);
-  const [poForm, setPoForm] = useState({
+  const [poForm, setPoForm] = useState(() => ({
     vendorId: '',
     itemId: '',
     qty: 200,
     rate: 310,
-    eta: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10),
-  });
+    eta: futureIsoDate(5),
+  }));
 
   const openPoModal = () => {
     setPoForm({
@@ -49,7 +49,7 @@ export default function ProcurementPage() {
       itemId: data.inventory[0]?._id || '',
       qty: 200,
       rate: data.inventory[0]?.unitCost || 300,
-      eta: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10),
+      eta: futureIsoDate(5),
     });
     setPoOpen(true);
   };

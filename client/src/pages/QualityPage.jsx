@@ -3,7 +3,7 @@ import { Plus, CheckCircle, ShieldCheck, AlertTriangle, ClipboardCheck } from 'l
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatDate, formatNumber, futureIsoDate } from '../lib/format';
 import {
   Button,
   DataTable,
@@ -33,14 +33,14 @@ export default function QualityPage() {
   });
 
   const [capaOpen, setCapaOpen] = useState(false);
-  const [capaForm, setCapaForm] = useState({
+  const [capaForm, setCapaForm] = useState(() => ({
     title: '',
     sourceRef: 'QC-9102',
     rootCause: '',
     ownerName: 'Kavita Bhosale',
     severity: 'medium',
-    dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-  });
+    dueDate: futureIsoDate(7),
+  }));
 
   const submitInspection = async (e) => {
     e.preventDefault();

@@ -1,11 +1,15 @@
+import crypto from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import app from '../src/app.js';
+import app, { createApp } from '../src/app.js';
+import { config } from '../src/config/env.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
 import { DEMO_PERSONAS, seedDatabase } from '../src/seed/seedData.js';
 
 let mongod;
+const TEST_SEED_PASS = crypto.randomUUID();
 
 async function loginAs(role) {
   const res = await request(app).post('/api/auth/demo-login').send({ role });
@@ -14,12 +18,14 @@ async function loginAs(role) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryServer.create({
+    binary: { version: process.env.MONGOMS_VERSION || '7.0.24' },
+  });
   await connectDatabase(mongod.getUri());
-}, 60000);
+}, 120000);
 
 beforeEach(async () => {
-  await seedDatabase();
+  await seedDatabase({ demoPassword: TEST_SEED_PASS });
 });
 
 afterAll(async () => {
@@ -51,10 +57,37 @@ describe('Nexora Manufacturing ERP Demo API', () => {
 
     const ok = await request(app)
       .post('/api/auth/login')
-      .send({ email: admin.email, password: admin.demoPass });
+      .send({ email: admin.email, password: TEST_SEED_PASS });
     expect(ok.status).toBe(200);
     expect(ok.body.token).toBeTruthy();
     expect(ok.body.user.email).toBe(admin.email);
+    expect(ok.body.user.passwordHash).toBeUndefined();
+  });
+
+  it('blocks demo-login and demo-personas when production mode or demo-disabled is active', async () => {
+    const prodApp = createApp({ ...config, isProd: true, enableDemoLogin: false });
+
+    const healthRes = await request(prodApp).get('/api/health');
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.body.demoLoginEnabled).toBe(false);
+
+    const demoLoginRes = await request(prodApp).post('/api/auth/demo-login').send({ role: 'admin' });
+    expect(demoLoginRes.status).toBe(403);
+    expect(demoLoginRes.body.error.code).toBe('DEMO_DISABLED');
+
+    const demoListRes = await request(prodApp).get('/api/auth/demo-personas');
+    expect(demoListRes.status).toBe(403);
+    expect(demoListRes.body.error.code).toBe('DEMO_DISABLED');
+  });
+
+  it('rejects tampered or algorithm-mismatched JWT tokens and sets helmet headers', async () => {
+    const badToken = jwt.sign({ sub: '000000000000000000000000', role: 'admin' }, 'wrong-secret');
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${badToken}`);
+    expect(res.status).toBe(401);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBeTruthy();
   });
 
   it('enforces RBAC on inventory creation and finance updates', async () => {

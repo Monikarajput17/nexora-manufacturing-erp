@@ -24,7 +24,6 @@ export function notFoundHandler(req, _res, next) {
   );
 }
 
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {
   let statusCode = err.statusCode || 500;
   let code = err.code || 'INTERNAL_ERROR';

@@ -3,7 +3,7 @@ import { Plus, Truck, PackageCheck, Navigation } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatDate, formatNumber, futureIsoDate } from '../lib/format';
 import {
   Button,
   DataTable,
@@ -26,14 +26,14 @@ export default function DispatchPage() {
   const canAdvance = can('admin', 'inventory_manager', 'plant_manager');
 
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     soNumber: 'SO-8103',
     customerName: 'Narmada Automation & Controls',
     vehicleNo: 'MH-12-NX-5501',
     carrierName: 'Sahyadri Freight Logistics',
     destinationCity: 'Vadodara, GJ',
-    eta: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
-  });
+    eta: futureIsoDate(3),
+  }));
 
   const handleCreate = async (e) => {
     e.preventDefault();

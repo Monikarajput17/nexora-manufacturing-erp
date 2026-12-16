@@ -9,7 +9,9 @@ let memoryServer = null;
 async function startServer() {
   if (config.useEphemeralDb && !config.isProd) {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
-    memoryServer = await MongoMemoryServer.create();
+    memoryServer = await MongoMemoryServer.create({
+      binary: { version: process.env.MONGOMS_VERSION || '7.0.24' },
+    });
     const uri = memoryServer.getUri();
     await connectDatabase(uri);
     await seedDatabase();

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
@@ -18,10 +19,7 @@ const envSchema = z.object({
     .string()
     .min(1, 'MONGO_URI is required')
     .default('mongodb://127.0.0.1:27017/nexora_erp_demo'),
-  JWT_SECRET: z
-    .string()
-    .min(16, 'JWT_SECRET must be at least 16 characters')
-    .default('dev-only-nexora-erp-demo-jwt-secret-key-2026'),
+  JWT_SECRET: z.string().optional(),
   JWT_EXPIRES: z.string().min(1).default('4h'),
   CLIENT_ORIGIN: z.string().min(1).default('http://localhost:5174'),
   ENABLE_DEMO_LOGIN: z
@@ -36,7 +34,9 @@ const envSchema = z.object({
 
 /**
  * Parse and validate an environment dictionary. Fails fast in production when
- * secrets are weak or default development values are left in place.
+ * JWT_SECRET is missing, weak, or default. In development/test, generates an
+ * ephemeral CSPRNG secret when JWT_SECRET is omitted instead of using a static
+ * hardcoded fallback string.
  * @param {Record<string, string | undefined>} rawEnv
  */
 export function parseEnv(rawEnv = process.env) {
@@ -49,18 +49,23 @@ export function parseEnv(rawEnv = process.env) {
   }
 
   const data = parsed.data;
+  const rawSecret = (data.JWT_SECRET || '').trim();
 
   if (data.NODE_ENV === 'production') {
     if (
-      data.JWT_SECRET.length < 32 ||
-      WEAK_SECRETS.has(data.JWT_SECRET.toLowerCase()) ||
-      data.JWT_SECRET.startsWith('dev-only-')
+      rawSecret.length < 32 ||
+      WEAK_SECRETS.has(rawSecret.toLowerCase()) ||
+      rawSecret.startsWith('dev-only-')
     ) {
       throw new Error(
-        'Production JWT_SECRET must be a strong non-default secret of at least 32 characters.',
+        'Production JWT_SECRET must be explicitly provided and at least 32 non-default characters.',
       );
     }
+  } else if (rawSecret.length > 0 && rawSecret.length < 16) {
+    throw new Error('Invalid environment configuration: JWT_SECRET must be at least 16 characters');
   }
+
+  const resolvedJwtSecret = rawSecret || crypto.randomBytes(48).toString('hex');
 
   return Object.freeze({
     nodeEnv: data.NODE_ENV,
@@ -68,10 +73,11 @@ export function parseEnv(rawEnv = process.env) {
     isTest: data.NODE_ENV === 'test',
     port: data.PORT,
     mongoUri: data.MONGO_URI,
-    jwtSecret: data.JWT_SECRET,
+    jwtSecret: resolvedJwtSecret,
     jwtExpires: data.JWT_EXPIRES,
     clientOrigin: data.CLIENT_ORIGIN,
-    enableDemoLogin: data.ENABLE_DEMO_LOGIN,
+    // Demo login is strictly prohibited in production regardless of env flag
+    enableDemoLogin: data.NODE_ENV === 'production' ? false : data.ENABLE_DEMO_LOGIN,
     useEphemeralDb: data.USE_EPHEMERAL_DB,
   });
 }

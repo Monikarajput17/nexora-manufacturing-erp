@@ -94,7 +94,7 @@ router.patch(
     const capa = await Capa.findByIdAndUpdate(
       req.params.id,
       { status: req.body.status },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!capa) throw new ApiError(404, 'CAPA_NOT_FOUND', 'CAPA record not found');
     res.json({ capa });

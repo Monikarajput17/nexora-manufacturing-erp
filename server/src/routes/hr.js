@@ -98,7 +98,7 @@ router.patch(
     const leave = await LeaveRequest.findByIdAndUpdate(
       req.params.id,
       { status: req.body.status, reviewedBy: req.user.name },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!leave) throw new ApiError(404, 'LEAVE_NOT_FOUND', 'Leave request not found');
     res.json({ leave });

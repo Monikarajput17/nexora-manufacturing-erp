@@ -3,7 +3,7 @@ import { Plus, FastForward, PauseCircle, PlayCircle, Factory, CheckCircle2, Cloc
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatDate, formatNumber, futureIsoDate } from '../lib/format';
 import {
   Button,
   DataTable,
@@ -24,14 +24,14 @@ export default function ProductionPage() {
   const canAdvance = can('admin', 'plant_manager', 'qa_lead');
 
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     productSku: 'NX-VLV-100',
     productName: 'Nexora Servo Control Valve NV-100',
     targetQty: 50,
     lineName: 'Line P2 — Valve Assembly',
     priority: 'high',
-    dueDate: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10),
-  });
+    dueDate: futureIsoDate(5),
+  }));
 
   const handleCreate = async (e) => {
     e.preventDefault();

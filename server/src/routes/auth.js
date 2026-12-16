@@ -6,8 +6,6 @@ import { validate } from '../middleware/validate.js';
 import { requireAuth, requireRole, signAccessToken } from '../middleware/auth.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
 
-const router = Router();
-
 const loginSchema = z.object({
   email: z.string().email('Valid work email is required'),
   password: z.string().min(1, 'Password is required'),
@@ -26,92 +24,98 @@ const registerSchema = z.object({
   unit: z.string().trim().min(2).max(80).default('Chakan Precision Unit 1, Pune'),
 });
 
-router.post(
-  '/login',
-  validate({ body: loginSchema }),
-  asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
-    if (!user || !user.isActive || !(await user.verifyPassword(password))) {
-      throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
-    }
+export function createAuthRouter(cfg = config) {
+  const router = Router();
 
-    const token = signAccessToken(user);
-    res.json({ token, user: user.toJSON(), mode: 'authenticated' });
-  }),
-);
+  router.post(
+    '/login',
+    validate({ body: loginSchema }),
+    asyncHandler(async (req, res) => {
+      const { email, password } = req.body;
+      const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
+      if (!user || !user.isActive || !(await user.verifyPassword(password))) {
+        throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      }
 
-router.get(
-  '/demo-personas',
-  asyncHandler(async (_req, res) => {
-    if (!config.enableDemoLogin || config.isProd) {
-      throw new ApiError(403, 'DEMO_DISABLED', 'Safe demo login is disabled in this environment');
-    }
-    const users = await User.find({ isActive: true }).sort({ role: 1 });
-    res.json({
-      enabled: true,
-      notice: 'Synthetic sandbox demo accounts only — never for production use.',
-      personas: users.map((u) => ({
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        department: u.department,
-        unit: u.unit,
-      })),
-    });
-  }),
-);
+      const token = signAccessToken(user);
+      res.json({ token, user: user.toJSON(), mode: 'authenticated' });
+    }),
+  );
 
-router.post(
-  '/demo-login',
-  validate({ body: demoLoginSchema }),
-  asyncHandler(async (req, res) => {
-    if (!config.enableDemoLogin || config.isProd) {
-      throw new ApiError(403, 'DEMO_DISABLED', 'Safe demo login is disabled in this environment');
-    }
-    const user = await User.findOne({ role: req.body.role, isActive: true });
-    if (!user) {
-      throw new ApiError(404, 'DEMO_USER_NOT_FOUND', `No seeded demo persona for role '${req.body.role}'`);
-    }
-    const token = signAccessToken(user);
-    res.json({
-      token,
-      user: user.toJSON(),
-      mode: 'safe-demo-sandbox',
-    });
-  }),
-);
+  router.get(
+    '/demo-personas',
+    asyncHandler(async (_req, res) => {
+      if (!cfg.enableDemoLogin || cfg.isProd) {
+        throw new ApiError(403, 'DEMO_DISABLED', 'Safe demo login is disabled in this environment');
+      }
+      const users = await User.find({ isActive: true }).sort({ role: 1 });
+      res.json({
+        enabled: true,
+        notice: 'Synthetic sandbox demo accounts only — never for production use.',
+        personas: users.map((u) => ({
+          name: u.name,
+          email: u.email,
+          role: u.role,
+          department: u.department,
+          unit: u.unit,
+        })),
+      });
+    }),
+  );
 
-router.get(
-  '/me',
-  requireAuth,
-  asyncHandler(async (req, res) => {
-    res.json({ user: req.user.toJSON() });
-  }),
-);
+  router.post(
+    '/demo-login',
+    validate({ body: demoLoginSchema }),
+    asyncHandler(async (req, res) => {
+      if (!cfg.enableDemoLogin || cfg.isProd) {
+        throw new ApiError(403, 'DEMO_DISABLED', 'Safe demo login is disabled in this environment');
+      }
+      const user = await User.findOne({ role: req.body.role, isActive: true });
+      if (!user) {
+        throw new ApiError(404, 'DEMO_USER_NOT_FOUND', `No seeded demo persona for role '${req.body.role}'`);
+      }
+      const token = signAccessToken(user);
+      res.json({
+        token,
+        user: user.toJSON(),
+        mode: 'safe-demo-sandbox',
+      });
+    }),
+  );
 
-router.post(
-  '/register',
-  requireAuth,
-  requireRole('admin'),
-  validate({ body: registerSchema }),
-  asyncHandler(async (req, res) => {
-    const existing = await User.findOne({ email: req.body.email.toLowerCase() });
-    if (existing) {
-      throw new ApiError(409, 'EMAIL_EXISTS', 'An account with this email already exists');
-    }
-    const user = new User({
-      name: req.body.name,
-      email: req.body.email.toLowerCase(),
-      role: req.body.role,
-      department: req.body.department,
-      unit: req.body.unit,
-      isActive: true,
-    });
-    await user.setPassword(req.body.password);
-    await user.save();
-    res.status(201).json({ user: user.toJSON() });
-  }),
-);
+  router.get(
+    '/me',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json({ user: req.user.toJSON() });
+    }),
+  );
 
-export default router;
+  router.post(
+    '/register',
+    requireAuth,
+    requireRole('admin'),
+    validate({ body: registerSchema }),
+    asyncHandler(async (req, res) => {
+      const existing = await User.findOne({ email: req.body.email.toLowerCase() });
+      if (existing) {
+        throw new ApiError(409, 'EMAIL_EXISTS', 'An account with this email already exists');
+      }
+      const user = new User({
+        name: req.body.name,
+        email: req.body.email.toLowerCase(),
+        role: req.body.role,
+        department: req.body.department,
+        unit: req.body.unit,
+        isActive: true,
+      });
+      await user.setPassword(req.body.password);
+      await user.save();
+      res.status(201).json({ user: user.toJSON() });
+    }),
+  );
+
+  return router;
+}
+
+export default createAuthRouter();

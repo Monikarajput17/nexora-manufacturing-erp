@@ -14,22 +14,28 @@ Root project packages (`nexora-erp-server`, `nexora-erp-client`) remain `private
 | dependencies | `express-rate-limit` | `^7.4.1` | `7.5.1` | `MIT` |
 | dependencies | `helmet` | `^8.0.0` | `8.3.1` | `MIT` |
 | dependencies | `jsonwebtoken` | `^9.0.2` | `9.0.3` | `MIT` |
-| dependencies | `mongoose` | `^8.8.4` | `8.24.15` | `MIT` |
+| dependencies | `mongoose` | `^9.13.6` | `9.13.6` | `MIT` |
 | dependencies | `morgan` | `^1.10.0` | `1.12.1` | `MIT` |
-| dependencies | `zod` | `^3.23.8` | `3.25.76` | `MIT` |
-| devDependencies | `mongodb-memory-server` | `^10.1.2` | `10.4.3` | `MIT` |
+| dependencies | `zod` | `^4.6.7` | `4.6.7` | `MIT` |
+| devDependencies | `@eslint/js` | `^10.0.1` | `10.0.1` | `MIT` |
+| devDependencies | `@vitest/coverage-v8` | `^5.1.2` | `5.1.2` | `MIT` |
+| devDependencies | `eslint` | `^10.17.0` | `10.17.0` | `MIT` |
+| devDependencies | `globals` | `^17.15.0` | `17.15.0` | `MIT` |
+| devDependencies | `mongodb-memory-server` | `^12.0.0` | `12.0.0` | `MIT` |
 | devDependencies | `supertest` | `^7.0.0` | `7.3.2` | `MIT` |
-| devDependencies | `vitest` | `^2.1.8` | `2.1.9` | `MIT` |
+| devDependencies | `vitest` | `^5.1.2` | `5.1.2` | `MIT` |
 
 ### SERVER Transitive License Summary
 
 | License | Package Count |
 | --- | ---: |
-| `MIT` | 239 |
-| `Apache-2.0` | 16 |
-| `ISC` | 9 |
-| `BSD-3-Clause` | 4 |
-| `BSD-2-Clause` | 2 |
+| `MIT` | 260 |
+| `Apache-2.0` | 29 |
+| `ISC` | 12 |
+| `MPL-2.0` | 12 |
+| `BSD-2-Clause` | 7 |
+| `BSD-3-Clause` | 5 |
+| `BlueOak-1.0.0` | 2 |
 | `0BSD` | 1 |
 
 ## CLIENT Direct Dependencies
@@ -40,27 +46,35 @@ Root project packages (`nexora-erp-server`, `nexora-erp-client`) remain `private
 | dependencies | `lucide-react` | `^0.460.0` | `0.460.0` | `ISC` |
 | dependencies | `react` | `^18.3.1` | `18.3.1` | `MIT` |
 | dependencies | `react-dom` | `^18.3.1` | `18.3.1` | `MIT` |
-| dependencies | `react-router-dom` | `^6.28.0` | `6.30.6` | `MIT` |
+| dependencies | `react-router-dom` | `^7.18.7` | `7.18.7` | `MIT` |
 | dependencies | `recharts` | `^2.13.3` | `2.15.4` | `MIT` |
+| devDependencies | `@eslint/js` | `^9.39.5` | `9.39.5` | `MIT` |
 | devDependencies | `@testing-library/jest-dom` | `^6.6.3` | `6.9.1` | `MIT` |
 | devDependencies | `@testing-library/react` | `^16.1.0` | `16.3.3` | `MIT` |
-| devDependencies | `@vitejs/plugin-react` | `^4.3.4` | `4.7.0` | `MIT` |
+| devDependencies | `@vitejs/plugin-react` | `^6.3.1` | `6.3.1` | `MIT` |
+| devDependencies | `@vitest/coverage-v8` | `^5.1.2` | `5.1.2` | `MIT` |
 | devDependencies | `autoprefixer` | `^10.4.20` | `10.7.1` | `MIT` |
+| devDependencies | `eslint` | `^9.39.5` | `9.39.5` | `MIT` |
+| devDependencies | `eslint-plugin-react` | `^7.37.5` | `7.37.5` | `MIT` |
+| devDependencies | `eslint-plugin-react-hooks` | `^7.1.1` | `7.1.1` | `MIT` |
+| devDependencies | `globals` | `^17.15.0` | `17.15.0` | `MIT` |
 | devDependencies | `jsdom` | `^25.0.1` | `25.0.1` | `MIT` |
 | devDependencies | `postcss` | `^8.4.49` | `8.5.35` | `MIT` |
 | devDependencies | `tailwindcss` | `^3.4.15` | `3.4.19` | `MIT` |
-| devDependencies | `vite` | `^5.4.11` | `5.4.21` | `MIT` |
-| devDependencies | `vitest` | `^2.1.8` | `2.1.9` | `MIT` |
+| devDependencies | `vite` | `^8.4.4` | `8.4.4` | `MIT` |
+| devDependencies | `vitest` | `^5.1.2` | `5.1.2` | `MIT` |
 
 ### CLIENT Transitive License Summary
 
 | License | Package Count |
 | --- | ---: |
-| `MIT` | 281 |
-| `ISC` | 25 |
-| `Apache-2.0` | 6 |
-| `BSD-3-Clause` | 4 |
-| `BSD-2-Clause` | 2 |
+| `MIT` | 394 |
+| `ISC` | 28 |
+| `Apache-2.0` | 20 |
+| `MPL-2.0` | 12 |
+| `BSD-2-Clause` | 8 |
+| `BSD-3-Clause` | 5 |
 | `MIT-0` | 1 |
+| `Python-2.0` | 1 |
 | `CC-BY-4.0` | 1 |
 | `MIT AND ISC` | 1 |

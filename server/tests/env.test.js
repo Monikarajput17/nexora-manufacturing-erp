@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from '../src/config/env.js';
 
 describe('Environment validation (parseEnv)', () => {
-  it('rejects weak or default JWT_SECRET in production', () => {
+  it('rejects missing, weak, or default JWT_SECRET in production and disables demo login', () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        MONGO_URI: 'mongodb://127.0.0.1:27017/nexora',
+      }),
+    ).toThrow(/Production JWT_SECRET/);
+
     expect(() =>
       parseEnv({
         NODE_ENV: 'production',
@@ -20,17 +27,24 @@ describe('Environment validation (parseEnv)', () => {
     ).toThrow(/Production JWT_SECRET/);
   });
 
-  it('accepts strong non-default secret in production', () => {
+  it('forces enableDemoLogin to false in production even if ENABLE_DEMO_LOGIN=true', () => {
     const cfg = parseEnv({
       NODE_ENV: 'production',
       PORT: '6000',
       JWT_SECRET: 'X9!kP2vL8qW4mR7zN3bT6yH1cF5jD0sA',
       MONGO_URI: 'mongodb://127.0.0.1:27017/nexora_prod',
-      ENABLE_DEMO_LOGIN: 'false',
+      ENABLE_DEMO_LOGIN: 'true',
     });
     expect(cfg.isProd).toBe(true);
     expect(cfg.port).toBe(6000);
     expect(cfg.enableDemoLogin).toBe(false);
+  });
+
+  it('generates distinct CSPRNG JWT secrets in development when omitted', () => {
+    const first = parseEnv({ NODE_ENV: 'development' });
+    const second = parseEnv({ NODE_ENV: 'development' });
+    expect(first.jwtSecret.length).toBeGreaterThanOrEqual(64);
+    expect(first.jwtSecret).not.toBe(second.jwtSecret);
   });
 
   it('rejects invalid PORT values', () => {

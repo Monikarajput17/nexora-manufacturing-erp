@@ -11,6 +11,10 @@ export function formatNumber(value) {
   return new Intl.NumberFormat('en-IN').format(Number(value || 0));
 }
 
+export function futureIsoDate(daysAhead = 0) {
+  return new Date(Date.now() + daysAhead * 86400000).toISOString().slice(0, 10);
+}
+
 export function formatDate(value) {
   if (!value) return '—';
   const date = new Date(value);

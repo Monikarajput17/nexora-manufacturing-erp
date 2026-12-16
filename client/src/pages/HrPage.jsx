@@ -3,7 +3,7 @@ import { Plus, Check, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatInr } from '../lib/format';
+import { formatDate, formatInr, futureIsoDate } from '../lib/format';
 import {
   Button,
   DataTable,
@@ -26,13 +26,13 @@ export default function HrPage() {
 
   const [open, setOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const [leaveForm, setLeaveForm] = useState({
+  const [leaveForm, setLeaveForm] = useState(() => ({
     employeeId: '',
     leaveType: 'Casual',
-    fromDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
-    toDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+    fromDate: futureIsoDate(2),
+    toDate: futureIsoDate(3),
     reason: '',
-  });
+  }));
   const [form, setForm] = useState({
     fullName: '',
     department: 'Production',
