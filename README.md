@@ -2,7 +2,7 @@
 
 An independent, clean-room manufacturing ERP demonstration application built for the fictional **Nexora Industrial Works** (Pune, India — precision fluid-control valves, pneumatic actuators, and hydraulic manifolds).
 
-> **Notice on Ownership & Licensing:** This workspace was built independently from scratch. No source code, branding, assets, or datasets from any third-party or employer repository were copied. A distribution license has intentionally **not** been selected pending explicit owner approval (`private: true`). See [`DEMO_IP_REVIEW.md`](./DEMO_IP_REVIEW.md), [`DEPENDENCY_LICENSES.md`](./DEPENDENCY_LICENSES.md), and [`BUYER_DEMO_PACK/README.md`](./BUYER_DEMO_PACK/README.md).
+> **Notice on Ownership & Licensing:** This workspace was built independently from scratch. No source code, branding, assets, or datasets from any third-party or employer repository were copied. A distribution license has intentionally **not** been selected pending explicit owner approval (`private: true`). See [`DEMO_IP_REVIEW.md`](./DEMO_IP_REVIEW.md), [`DEPENDENCY_LICENSES.md`](./DEPENDENCY_LICENSES.md), [`ARIBASE_SUBMISSION_README.md`](./ARIBASE_SUBMISSION_README.md), and [`BUYER_DEMO_PACK/README.md`](./BUYER_DEMO_PACK/README.md).
 
 ---
 
@@ -38,7 +38,9 @@ To keep all demo workflows safe and self-contained without connecting to externa
 ## Quick Start
 
 ### 1. Environment Configuration
+Copy `.env.example` to `.env` in both `server/` and `client/`:
 ```bash
+# macOS / Linux / Git Bash / PowerShell:
 cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
@@ -49,8 +51,8 @@ npm run check:env
 
 ### 2. Install & Seed (with MongoDB)
 ```bash
-npm --prefix server install
-npm --prefix client install
+npm --prefix server ci
+npm --prefix client ci
 npm run seed
 ```
 *(For local evaluation without a local MongoDB service installed, set `USE_EPHEMERAL_DB=true` in `server/.env` to auto-start and seed an ephemeral in-memory MongoDB instance in non-production environments.)*
@@ -71,11 +73,14 @@ npm run dev:client   # http://localhost:5174
 ## Verification Commands
 
 ```bash
-npm run check:env          # Validate environment configuration
-npm run test:server        # Run Express + Mongoose + RBAC + Zod tests (Vitest + Supertest)
-npm run test:client        # Run React component & RBAC tests (Vitest + Testing Library)
-npm run build              # Build Vite production bundle
-npm run licenses:inventory # Regenerate DEPENDENCY_LICENSES.md
+npm run check:env                            # Validate environment configuration
+npm run lint                                 # Run ESLint across server and client
+npm --prefix server run test:coverage        # Run server tests + V8 coverage thresholds
+npm --prefix client run test:coverage        # Run client tests + V8 coverage thresholds
+npm run build                                # Build Vite production bundle
+npm run licenses:inventory                   # Regenerate DEPENDENCY_LICENSES.md
+npm --prefix server audit --audit-level=moderate
+npm --prefix client audit --audit-level=moderate
 ```
 
 See [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for system architecture, security controls, and RBAC details.

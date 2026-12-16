@@ -47,6 +47,6 @@
 
 ## 4. Testing & CI Strategy
 
-- **Server Tests (`server/tests/`)**: Runs against an isolated `mongodb-memory-server` instance via `supertest` and `vitest` covering env validation, auth, RBAC (`401`/`403`), Zod validation (`400`), GRN inventory updates, BOM cost/capacity computation, and QC yield logic.
-- **Client Tests (`client/src/__tests__/`)**: Uses `vitest` + `@testing-library/react` + `jsdom` to verify Safe Demo Login, module navigation, and UI RBAC restrictions.
-- **CI (`.github/workflows/ci.yml`)**: Executes `check:env`, server tests, client tests, Vite production build, and dependency license inventory verification.
+- **Server Tests (`server/tests/`)**: Runs against an isolated `mongodb-memory-server` instance via `supertest` and `vitest` (`29` tests across `4` suites with `@vitest/coverage-v8` thresholds) covering env validation, credential hashing, `DEMO_DISABLED` in production, RBAC (`401`/`403`), Zod validation (`400`), GRN inventory updates, BOM cost/capacity computation, QC yield, Sales-to-Finance settlement, Dispatch, HR, and error handling.
+- **Client Tests (`client/src/__tests__/`)**: Uses `vitest` + `@testing-library/react` + `jsdom` (`10` tests across `2` suites with coverage thresholds) to verify Safe Demo Login, credential auth errors, all 12 ERP modules, CSV/JSON exports, and UI RBAC restrictions.
+- **CI (`.github/workflows/ci.yml`)**: Executes lockfile `npm ci`, dev & production environment validation, server & client ESLint, server & client test coverage suites, Vite production build, deterministic `DEPENDENCY_LICENSES.md` verification, and `npm audit --audit-level=moderate`.
