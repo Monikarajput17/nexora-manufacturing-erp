@@ -47,6 +47,22 @@ describe('Environment validation (parseEnv)', () => {
     expect(first.jwtSecret).not.toBe(second.jwtSecret);
   });
 
+  it('rejects short JWT_SECRET in development and respects ENABLE_DEMO_LOGIN=false', () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'development',
+        JWT_SECRET: 'too-short',
+      }),
+    ).toThrow(/at least 16 characters/);
+
+    const disabledCfg = parseEnv({
+      NODE_ENV: 'development',
+      ENABLE_DEMO_LOGIN: 'false',
+    });
+    expect(disabledCfg.enableDemoLogin).toBe(false);
+    expect(disabledCfg.isProd).toBe(false);
+  });
+
   it('rejects invalid PORT values', () => {
     expect(() =>
       parseEnv({

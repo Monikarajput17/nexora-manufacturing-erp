@@ -9,7 +9,7 @@ The login page (`http://localhost:5174/login`) provides three clean evaluation p
    - The client calls `POST /api/auth/demo-login`, receives a signed `HS256` JWT, and enforces real server-side RBAC on every request.
    - *Note:* `POST /api/auth/demo-login` is automatically disabled (`403 DEMO_DISABLED`) when `NODE_ENV=production`.
 2. **Standard Credential Login:**
-   - Enter a seeded synthetic `.example` email and password from `server/src/seed/seedData.js` (for example `admin.demo@nexoraworks.example`) to test `bcryptjs` credential verification via `POST /api/auth/login`.
+   - Sign in via `POST /api/auth/login` using a seeded synthetic `.example` email (for example `admin.demo@nexoraworks.example`) when you seeded the database with your own `DEMO_SEED_PASSWORD`, or authenticate with a synthetic user created via the admin-only `POST /api/auth/register` endpoint (`seedData.js` stores only `bcryptjs` hashes and never commits plaintext passwords).
 3. **Simulated Offline Preview (No Backend Required):**
    - If the backend API is offline, click **Launch Preview**. The UI enters an explicitly badged **Simulated Offline Preview** mode using in-memory synthetic React state so all 12 screens remain interactive.
 

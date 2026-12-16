@@ -30,7 +30,7 @@
 ## 2. Security Controls
 
 - **Environment Validation (`server/src/config/env.js`)**: Parses all environment variables with Zod. Fails fast in `production` if `JWT_SECRET` is missing, shorter than 32 characters, or matches placeholder/dev prefixes.
-- **Password Security (`server/src/models/User.js`)**: Passwords are stored exclusively as `bcryptjs` hashes (`select: false` on `passwordHash`). Seeded demo personas each have distinct synthetic passwords in `seedData.js`, never shared `'admin'` defaults and never embedded in client code.
+- **Password Security (`server/src/models/User.js`)**: Passwords are stored exclusively as `bcryptjs` hashes (`select: false` on `passwordHash`). Seeded demo personas receive `bcryptjs`-hashed credentials derived from `DEMO_SEED_PASSWORD` or ephemeral random values at seed time—no plaintext passwords, shared `'admin'` defaults, or client-embedded credentials exist in source.
 - **Safe Demo Login (`POST /api/auth/demo-login`)**: Active only when `ENABLE_DEMO_LOGIN=true` and `NODE_ENV !== 'production'`. Production deployments return `403 DEMO_DISABLED`.
 - **RBAC Enforcement (`server/src/middleware/auth.js`)**: Every business endpoint requires a valid `HS256` JWT (`requireAuth`). Mutating routes enforce `requireRole(...)` across 8 roles (`admin`, `plant_manager`, `inventory_manager`, `qa_lead`, `finance_officer`, `sales_exec`, `hr_manager`, `viewer`).
 - **Input Validation (`server/src/middleware/validate.js`)**: All request bodies and query parameters are validated with Zod before reaching controllers.

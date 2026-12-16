@@ -18,13 +18,20 @@ const componentSchema = z.object({
   unitCost: z.coerce.number().min(0),
 });
 
-const bomSchema = z.object({
+const bomBaseSchema = z.object({
   productSku: z.string().trim().min(3).max(30),
   productName: z.string().trim().min(3).max(120),
-  revision: z.string().trim().min(1).max(24).default('Rev 1.0'),
-  laborProcessCost: z.coerce.number().min(0).default(0),
+  revision: z.string().trim().min(1).max(24),
+  laborProcessCost: z.coerce.number().min(0),
   components: z.array(componentSchema).min(1),
 });
+
+const createBomSchema = bomBaseSchema.extend({
+  revision: bomBaseSchema.shape.revision.default('Rev 1.0'),
+  laborProcessCost: bomBaseSchema.shape.laborProcessCost.default(0),
+});
+
+const updateBomSchema = bomBaseSchema.partial();
 
 function computeBomUnitCost(components, laborProcessCost) {
   const materialTotal = components.reduce((sum, c) => sum + c.qtyPerUnit * c.unitCost, 0);
@@ -67,7 +74,7 @@ router.get(
 router.post(
   '/',
   requireRole('admin', 'plant_manager', 'inventory_manager'),
-  validate({ body: bomSchema }),
+  validate({ body: createBomSchema }),
   asyncHandler(async (req, res) => {
     const totalUnitCost = computeBomUnitCost(req.body.components, req.body.laborProcessCost);
     const bom = await Bom.create({
@@ -82,7 +89,7 @@ router.post(
 router.put(
   '/:id',
   requireRole('admin', 'plant_manager', 'inventory_manager'),
-  validate({ body: bomSchema.partial() }),
+  validate({ body: updateBomSchema }),
   asyncHandler(async (req, res) => {
     const bom = await Bom.findById(req.params.id);
     if (!bom) throw new ApiError(404, 'BOM_NOT_FOUND', 'Bill of Materials not found');

@@ -29,8 +29,10 @@ jobs:
       - name: Install client dependencies
         run: npm --prefix client ci
 
-      - name: Validate server environment parser
-        run: npm --prefix server run check:env
+      - name: Validate server environment config (dev & production guards)
+        run: |
+          npm --prefix server run check:env
+          node --input-type=module -e "import { parseEnv } from './server/src/config/env.js'; const prodCfg = parseEnv({ NODE_ENV: 'production', JWT_SECRET: 'ci-verified-production-secret-min-32-chars', MONGO_URI: 'mongodb://127.0.0.1:27017/nexora', ENABLE_DEMO_LOGIN: 'true' }); if (prodCfg.enableDemoLogin !== false) process.exit(1); let blocked = false; try { parseEnv({ NODE_ENV: 'production' }); } catch { blocked = true; } if (!blocked) process.exit(1); console.log('[env-check] production fail-fast & demo-disable verified');"
 
       - name: Run ESLint (server and client)
         run: |
@@ -53,5 +55,5 @@ jobs:
 
       - name: Run npm security audit (server and client)
         run: |
-          npm --prefix server audit --audit-level=high
-          npm --prefix client audit --audit-level=high
+          npm --prefix server audit --audit-level=moderate
+          npm --prefix client audit --audit-level=moderate
