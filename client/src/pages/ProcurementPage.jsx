@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, PackageCheck } from 'lucide-react';
+import { Plus, PackageCheck, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -20,6 +20,18 @@ export default function ProcurementPage() {
   const { data, actions } = useErpData();
   const toast = useToast();
   const canWrite = can('admin', 'inventory_manager', 'plant_manager');
+  const canDeletePo = can('admin', 'inventory_manager');
+
+  const [vendorOpen, setVendorOpen] = useState(false);
+  const [vendorForm, setVendorForm] = useState({
+    code: '',
+    name: '',
+    city: 'Pune, MH',
+    category: 'Alloy Steel & Forgings',
+    rating: 4.5,
+    onTimeRate: 92,
+    status: 'active',
+  });
 
   const [poOpen, setPoOpen] = useState(false);
   const [poForm, setPoForm] = useState({
@@ -65,6 +77,22 @@ export default function ProcurementPage() {
     }
   };
 
+  const handleCreateVendor = async (e) => {
+    e.preventDefault();
+    try {
+      await actions.createVendor({
+        ...vendorForm,
+        rating: Number(vendorForm.rating),
+        onTimeRate: Number(vendorForm.onTimeRate),
+      });
+      toast(`Added supplier ${vendorForm.name}`, 'success');
+      setVendorForm({ code: '', name: '', city: 'Pune, MH', category: 'Alloy Steel & Forgings', rating: 4.5, onTimeRate: 92, status: 'active' });
+      setVendorOpen(false);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -73,10 +101,16 @@ export default function ProcurementPage() {
         subtitle="Manage fictional Maharashtra suppliers, issue purchase orders, and post Goods Receipt Notes."
         actions={
           canWrite && (
-            <Button onClick={openPoModal}>
-              <Plus className="h-4 w-4" />
-              Create Purchase Order
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => setVendorOpen(true)}>
+                <Plus className="h-4 w-4" />
+                Add Supplier
+              </Button>
+              <Button onClick={openPoModal}>
+                <Plus className="h-4 w-4" />
+                Create Purchase Order
+              </Button>
+            </>
           )
         }
       />
@@ -97,17 +131,38 @@ export default function ProcurementPage() {
             { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'action',
-              label: 'GRN',
+              label: 'GRN / Manage',
               render: (r) =>
                 r.grnPosted ? (
                   <span className="text-xs text-slate-500">Posted</span>
-                ) : canWrite ? (
-                  <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => handleGrn(r)}>
-                    <PackageCheck className="h-3.5 w-3.5" />
-                    Post GRN
-                  </Button>
                 ) : (
-                  <span className="text-xs text-slate-500">Read-only</span>
+                  <div className="flex items-center gap-1.5">
+                    {canWrite ? (
+                      <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => handleGrn(r)}>
+                        <PackageCheck className="h-3.5 w-3.5" />
+                        Post GRN
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-slate-500">Read-only</span>
+                    )}
+                    {canDeletePo && (
+                      <Button
+                        variant="danger"
+                        className="px-2 py-1 text-xs"
+                        aria-label={`Delete ${r.poNumber}`}
+                        onClick={async () => {
+                          try {
+                            await actions.deletePurchaseOrder(r._id);
+                            toast(`Deleted ${r.poNumber}`, 'info');
+                          } catch (err) {
+                            toast(err.message, 'error');
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 ),
             },
           ]}
@@ -166,6 +221,34 @@ export default function ProcurementPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setPoOpen(false)}>Cancel</Button>
             <Button type="submit">Create Purchase Order</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={vendorOpen} title="Register Fictional Supplier" onClose={() => setVendorOpen(false)}>
+        <form onSubmit={handleCreateVendor} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Vendor Code">
+              <input required value={vendorForm.code} onChange={(e) => setVendorForm({ ...vendorForm, code: e.target.value })} className={inputClass} placeholder="VND-108" />
+            </Field>
+            <Field label="City">
+              <input required value={vendorForm.city} onChange={(e) => setVendorForm({ ...vendorForm, city: e.target.value })} className={inputClass} />
+            </Field>
+          </div>
+          <Field label="Supplier Name">
+            <input required value={vendorForm.name} onChange={(e) => setVendorForm({ ...vendorForm, name: e.target.value })} className={inputClass} placeholder="Fictional supplier name" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Category">
+              <input required value={vendorForm.category} onChange={(e) => setVendorForm({ ...vendorForm, category: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="On-Time %">
+              <input type="number" min="0" max="100" required value={vendorForm.onTimeRate} onChange={(e) => setVendorForm({ ...vendorForm, onTimeRate: e.target.value })} className={inputClass} />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setVendorOpen(false)}>Cancel</Button>
+            <Button type="submit">Add Supplier</Button>
           </div>
         </form>
       </Modal>

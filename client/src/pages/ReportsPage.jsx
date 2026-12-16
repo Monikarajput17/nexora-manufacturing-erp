@@ -98,8 +98,8 @@ export default function ReportsPage() {
       />
 
       <Panel title="Warehouse Stock Valuation (INR)" subtitle="Aggregated across Pune Chakan, Bhosari, Finished Goods & QA stores">
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-72 w-full min-w-0">
+          <ResponsiveContainer width="100%" height={288} minWidth={0}>
             <BarChart data={warehouseChart}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
               <XAxis dataKey="warehouse" stroke="#94a3b8" fontSize={12} />

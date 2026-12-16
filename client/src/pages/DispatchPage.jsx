@@ -68,8 +68,16 @@ export default function DispatchPage() {
         <DataTable
           rows={data.dispatches}
           columns={[
-            { key: 'dispatchNumber', label: 'Dispatch #', render: (r) => <span className="font-mono text-xs text-teal-300">{r.dispatchNumber}</span> },
-            { key: 'soNumber', label: 'SO #' },
+            {
+              key: 'dispatchNumber',
+              label: 'Dispatch / SO',
+              render: (r) => (
+                <div>
+                  <div className="font-mono text-xs text-teal-300">{r.dispatchNumber}</div>
+                  <div className="text-xs text-slate-400">{r.soNumber}</div>
+                </div>
+              ),
+            },
             { key: 'customerName', label: 'Customer' },
             { key: 'destinationCity', label: 'Destination' },
             { key: 'vehicleNo', label: 'Vehicle', render: (r) => <div><div className="font-mono text-xs">{r.vehicleNo}</div><div className="text-xs text-slate-400">{r.carrierName}</div></div> },

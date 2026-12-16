@@ -25,6 +25,14 @@ export default function HrPage() {
   const canDecideLeave = can('admin', 'hr_manager', 'plant_manager');
 
   const [open, setOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveForm, setLeaveForm] = useState({
+    employeeId: '',
+    leaveType: 'Casual',
+    fromDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+    toDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+    reason: '',
+  });
   const [form, setForm] = useState({
     fullName: '',
     department: 'Production',
@@ -52,12 +60,24 @@ export default function HrPage() {
         title="Human Resources"
         subtitle="Fictional employee roster, shift attendance, leave approvals, and simulated payroll summary."
         actions={
-          canAddEmployee && (
-            <Button onClick={() => setOpen(true)}>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setLeaveForm((f) => ({ ...f, employeeId: data.employees[0]?._id || '' }));
+                setLeaveOpen(true);
+              }}
+            >
               <Plus className="h-4 w-4" />
-              Add Employee
+              Request Leave
             </Button>
-          )
+            {canAddEmployee && (
+              <Button onClick={() => setOpen(true)}>
+                <Plus className="h-4 w-4" />
+                Add Employee
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -172,6 +192,53 @@ export default function HrPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit">Add to Roster</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={leaveOpen} title="Submit Leave Request" onClose={() => setLeaveOpen(false)}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await actions.submitLeaveRequest(leaveForm);
+              toast('Leave request submitted', 'success');
+              setLeaveForm((f) => ({ ...f, reason: '' }));
+              setLeaveOpen(false);
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+          }}
+          className="space-y-3"
+        >
+          <Field label="Employee">
+            <select value={leaveForm.employeeId} onChange={(e) => setLeaveForm({ ...leaveForm, employeeId: e.target.value })} className={inputClass}>
+              {data.employees.map((emp) => (
+                <option key={emp._id} value={emp._id}>{emp.fullName} ({emp.department})</option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Type">
+              <select value={leaveForm.leaveType} onChange={(e) => setLeaveForm({ ...leaveForm, leaveType: e.target.value })} className={inputClass}>
+                <option value="Casual">Casual</option>
+                <option value="Sick">Sick</option>
+                <option value="Earned">Earned</option>
+              </select>
+            </Field>
+            <Field label="From">
+              <input type="date" required value={leaveForm.fromDate} onChange={(e) => setLeaveForm({ ...leaveForm, fromDate: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="To">
+              <input type="date" required value={leaveForm.toDate} onChange={(e) => setLeaveForm({ ...leaveForm, toDate: e.target.value })} className={inputClass} />
+            </Field>
+          </div>
+          <Field label="Reason">
+            <input required value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} className={inputClass} placeholder="Reason for leave" />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setLeaveOpen(false)}>Cancel</Button>
+            <Button type="submit">Submit Request</Button>
           </div>
         </form>
       </Modal>

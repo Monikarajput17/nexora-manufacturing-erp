@@ -3,6 +3,7 @@ import { z } from 'zod';
 import Customer from '../models/Customer.js';
 import Lead from '../models/Lead.js';
 import SalesOrder from '../models/SalesOrder.js';
+import Invoice from '../models/Invoice.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
@@ -151,6 +152,49 @@ router.patch(
     );
     if (!order) throw new ApiError(404, 'SO_NOT_FOUND', 'Sales order not found');
     res.json({ order });
+  }),
+);
+
+router.post(
+  '/orders/:id/invoice',
+  requireRole('admin', 'sales_exec', 'finance_officer'),
+  asyncHandler(async (req, res) => {
+    const order = await SalesOrder.findById(req.params.id);
+    if (!order) throw new ApiError(404, 'SO_NOT_FOUND', 'Sales order not found');
+
+    const existing = await Invoice.findOne({ soNumber: order.soNumber });
+    if (existing) {
+      throw new ApiError(409, 'INVOICE_EXISTS', `Invoice ${existing.invoiceNumber} already exists for ${order.soNumber}`);
+    }
+
+    const subtotal = order.totalValue;
+    const gstAmount = Math.round(subtotal * 0.18);
+    const totalAmount = subtotal + gstAmount;
+    const invoice = await Invoice.create({
+      invoiceNumber: `INV-2026-${Math.floor(420 + Math.random() * 570)}`,
+      customer: order.customer,
+      customerName: order.customerName,
+      soNumber: order.soNumber,
+      subtotal,
+      gstAmount,
+      totalAmount,
+      status: 'sent',
+      issuedAt: new Date(),
+      dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+
+    await Customer.findByIdAndUpdate(order.customer, { $inc: { outstandingBalance: totalAmount } });
+    res.status(201).json({ invoice });
+  }),
+);
+
+router.delete(
+  '/leads/:id',
+  requireRole('admin', 'sales_exec'),
+  asyncHandler(async (req, res) => {
+    const lead = await Lead.findByIdAndDelete(req.params.id);
+    if (!lead) throw new ApiError(404, 'LEAD_NOT_FOUND', 'Lead not found');
+    res.json({ deleted: true, id: req.params.id });
   }),
 );
 

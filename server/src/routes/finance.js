@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import Invoice from '../models/Invoice.js';
+import Customer from '../models/Customer.js';
 import PurchaseOrder from '../models/PurchaseOrder.js';
 import Expense from '../models/Expense.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -67,13 +68,32 @@ router.patch(
   requireRole('admin', 'finance_officer'),
   validate({ body: z.object({ status: z.enum(['draft', 'sent', 'partial', 'paid', 'overdue']) }) }),
   asyncHandler(async (req, res) => {
-    const invoice = await Invoice.findByIdAndUpdate(
-      req.params.id,
-      { status: req.body.status },
-      { new: true },
-    );
-    if (!invoice) throw new ApiError(404, 'INVOICE_NOT_FOUND', 'Invoice not found');
-    res.json({ invoice });
+    const existing = await Invoice.findById(req.params.id);
+    if (!existing) throw new ApiError(404, 'INVOICE_NOT_FOUND', 'Invoice not found');
+
+    const wasPaid = existing.status === 'paid';
+    existing.status = req.body.status;
+    await existing.save();
+
+    if (!wasPaid && req.body.status === 'paid') {
+      const cust = await Customer.findById(existing.customer);
+      if (cust) {
+        cust.outstandingBalance = Math.max(0, cust.outstandingBalance - existing.totalAmount);
+        await cust.save();
+      }
+    }
+
+    res.json({ invoice: existing });
+  }),
+);
+
+router.delete(
+  '/expenses/:id',
+  requireRole('admin', 'finance_officer'),
+  asyncHandler(async (req, res) => {
+    const expense = await Expense.findByIdAndDelete(req.params.id);
+    if (!expense) throw new ApiError(404, 'EXPENSE_NOT_FOUND', 'Expense voucher not found');
+    res.json({ deleted: true, id: req.params.id });
   }),
 );
 

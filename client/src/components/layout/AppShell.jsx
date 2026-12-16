@@ -125,7 +125,7 @@ export default function AppShell() {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-72 border-r border-slate-800 bg-slate-950">{navContent}</div>
+          <div className="h-full w-72 overflow-y-auto border-r border-slate-800 bg-slate-950">{navContent}</div>
           <button
             type="button"
             className="flex-1 bg-slate-950/70"

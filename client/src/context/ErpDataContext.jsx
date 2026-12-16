@@ -328,6 +328,27 @@ export function ErpDataProvider({ children }) {
         },
       ),
 
+    createVendor: (payload) =>
+      runMutation(
+        () => apiRequest('/procurement/vendors', { method: 'POST', body: payload, token }),
+        (prev) => ({
+          ...prev,
+          vendors: [
+            { _id: `vnd-${Date.now()}`, totalSpend: 0, ...payload },
+            ...prev.vendors,
+          ],
+        }),
+      ),
+
+    deletePurchaseOrder: (poId) =>
+      runMutation(
+        () => apiRequest(`/procurement/orders/${poId}`, { method: 'DELETE', token }),
+        (prev) => ({
+          ...prev,
+          purchaseOrders: prev.purchaseOrders.filter((p) => p._id !== poId || p.grnPosted),
+        }),
+      ),
+
     postGrn: (poId) =>
       runMutation(
         () => apiRequest(`/procurement/orders/${poId}/grn`, { method: 'POST', token }),
@@ -387,6 +408,38 @@ export function ErpDataProvider({ children }) {
               stage: next,
               status: next === 'Completed' ? 'completed' : 'active',
               completedQty,
+            };
+          }),
+        }),
+      ),
+
+    toggleWorkOrderHold: (woId) =>
+      runMutation(
+        () => apiRequest(`/production/work-orders/${woId}/hold`, { method: 'PATCH', token }),
+        (prev) => ({
+          ...prev,
+          workOrders: prev.workOrders.map((w) =>
+            w._id === woId && w.status !== 'completed'
+              ? { ...w, status: w.status === 'hold' ? 'active' : 'hold' }
+              : w,
+          ),
+        }),
+      ),
+
+    updateBom: (bomId, payload) =>
+      runMutation(
+        () => apiRequest(`/bom/${bomId}`, { method: 'PUT', body: payload, token }),
+        (prev) => ({
+          ...prev,
+          boms: prev.boms.map((b) => {
+            if (b._id !== bomId) return b;
+            const labor = Number(payload.laborProcessCost ?? b.laborProcessCost);
+            const mat = b.components.reduce((s, c) => s + c.qtyPerUnit * c.unitCost, 0);
+            return {
+              ...b,
+              revision: payload.revision || b.revision,
+              laborProcessCost: labor,
+              totalUnitCost: Math.round(mat + labor),
             };
           }),
         }),
@@ -503,6 +556,68 @@ export function ErpDataProvider({ children }) {
         }),
       ),
 
+    createCustomer: (payload) =>
+      runMutation(
+        () => apiRequest('/sales/customers', { method: 'POST', body: payload, token }),
+        (prev) => ({
+          ...prev,
+          customers: [
+            {
+              _id: `cus-${Date.now()}`,
+              ...payload,
+              accountOwner: user?.name || 'Sales Exec',
+              outstandingBalance: 0,
+              ltv: 0,
+              health: 'new',
+            },
+            ...prev.customers,
+          ],
+        }),
+      ),
+
+    generateInvoiceFromOrder: (soId) =>
+      runMutation(
+        () => apiRequest(`/sales/orders/${soId}/invoice`, { method: 'POST', token }),
+        (prev) => {
+          const so = prev.salesOrders.find((o) => o._id === soId);
+          if (!so) return prev;
+          const subtotal = so.totalValue;
+          const gstAmount = Math.round(subtotal * 0.18);
+          const totalAmount = subtotal + gstAmount;
+          const inv = {
+            _id: `invf-${Date.now()}`,
+            invoiceNumber: `INV-2026-${Math.floor(420 + Math.random() * 570)}`,
+            customerName: so.customerName,
+            soNumber: so.soNumber,
+            subtotal,
+            gstAmount,
+            totalAmount,
+            status: 'sent',
+            issuedAt: new Date().toISOString(),
+            dueDate: new Date(Date.now() + 30 * 86400000).toISOString(),
+          };
+          return { ...prev, invoices: [inv, ...prev.invoices] };
+        },
+      ),
+
+    advanceLeadStage: (leadId, stage) =>
+      runMutation(
+        () => apiRequest(`/sales/leads/${leadId}/stage`, { method: 'PATCH', body: { stage }, token }),
+        (prev) => ({
+          ...prev,
+          leads: prev.leads.map((l) => (l._id === leadId ? { ...l, stage } : l)),
+        }),
+      ),
+
+    deleteLead: (leadId) =>
+      runMutation(
+        () => apiRequest(`/sales/leads/${leadId}`, { method: 'DELETE', token }),
+        (prev) => ({
+          ...prev,
+          leads: prev.leads.filter((l) => l._id !== leadId),
+        }),
+      ),
+
     createDispatch: (payload) =>
       runMutation(
         () => apiRequest('/dispatch', { method: 'POST', body: payload, token }),
@@ -573,6 +688,38 @@ export function ErpDataProvider({ children }) {
           ...prev,
           invoices: prev.invoices.map((i) => (i._id === id ? { ...i, status: 'paid' } : i)),
         }),
+      ),
+
+    deleteExpense: (id) =>
+      runMutation(
+        () => apiRequest(`/finance/expenses/${id}`, { method: 'DELETE', token }),
+        (prev) => ({
+          ...prev,
+          expenses: prev.expenses.filter((e) => e._id !== id),
+        }),
+      ),
+
+    submitLeaveRequest: (payload) =>
+      runMutation(
+        () => apiRequest('/hr/leaves', { method: 'POST', body: payload, token }),
+        (prev) => {
+          const emp = prev.employees.find((e) => e._id === payload.employeeId);
+          return {
+            ...prev,
+            leaves: [
+              {
+                _id: `lv-${Date.now()}`,
+                requestNo: `LV-${Math.floor(210 + Math.random() * 780)}`,
+                employeeName: emp?.fullName || 'Employee',
+                department: emp?.department || 'Operations',
+                ...payload,
+                status: 'pending',
+                reviewedBy: '',
+              },
+              ...prev.leaves,
+            ],
+          };
+        },
       ),
 
     createEmployee: (payload) =>

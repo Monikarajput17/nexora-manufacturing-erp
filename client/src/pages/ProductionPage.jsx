@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, FastForward } from 'lucide-react';
+import { Plus, FastForward, PauseCircle, PlayCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -109,17 +109,37 @@ export default function ProductionPage() {
             { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'action',
-              label: 'Advance',
+              label: 'Actions',
               render: (r) =>
                 r.stage === 'Completed' ? (
                   <span className="text-xs text-slate-500">Done</span>
-                ) : canAdvance ? (
-                  <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => handleAdvance(r)}>
-                    <FastForward className="h-3.5 w-3.5" />
-                    Next Stage
-                  </Button>
                 ) : (
-                  <span className="text-xs text-slate-500">Read-only</span>
+                  <div className="flex items-center gap-1.5">
+                    {canAdvance ? (
+                      <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => handleAdvance(r)}>
+                        <FastForward className="h-3.5 w-3.5" />
+                        Next Stage
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-slate-500">Read-only</span>
+                    )}
+                    {canCreate && (
+                      <Button
+                        variant="secondary"
+                        className="px-2 py-1 text-xs"
+                        onClick={async () => {
+                          try {
+                            await actions.toggleWorkOrderHold(r._id);
+                            toast(r.status === 'hold' ? `Resumed ${r.woNumber}` : `Paused ${r.woNumber}`, 'info');
+                          } catch (err) {
+                            toast(err.message, 'error');
+                          }
+                        }}
+                      >
+                        {r.status === 'hold' ? <PlayCircle className="h-3.5 w-3.5" /> : <PauseCircle className="h-3.5 w-3.5" />}
+                      </Button>
+                    )}
+                  </div>
                 ),
             },
           ]}

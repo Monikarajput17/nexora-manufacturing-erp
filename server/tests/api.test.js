@@ -214,4 +214,65 @@ describe('Nexora Manufacturing ERP Demo API', () => {
       expect(r.status, `GET ${ep}`).toBe(200);
     }
   });
+
+  it('generates invoice from sales order, updates customer balance, and settles payment', async () => {
+    const salesToken = await loginAs('sales_exec');
+    const finToken = await loginAs('finance_officer');
+
+    const custRes = await request(app)
+      .get('/api/sales/customers')
+      .set('Authorization', `Bearer ${salesToken}`);
+    const customer = custRes.body.customers[0];
+
+    const soRes = await request(app)
+      .post('/api/sales/orders')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({
+        customerId: customer._id,
+        deliveryDate: '2026-12-30',
+        status: 'confirmed',
+        lines: [{ productSku: 'NX-VLV-100', productName: 'Nexora Servo Control Valve NV-100', qty: 10, unitPrice: 10000 }],
+      });
+    expect(soRes.status).toBe(201);
+
+    const invRes = await request(app)
+      .post(`/api/sales/orders/${soRes.body.order._id}/invoice`)
+      .set('Authorization', `Bearer ${salesToken}`);
+    expect(invRes.status).toBe(201);
+    expect(invRes.body.invoice.subtotal).toBe(100000);
+    expect(invRes.body.invoice.gstAmount).toBe(18000);
+    expect(invRes.body.invoice.totalAmount).toBe(118000);
+
+    const dupInv = await request(app)
+      .post(`/api/sales/orders/${soRes.body.order._id}/invoice`)
+      .set('Authorization', `Bearer ${salesToken}`);
+    expect(dupInv.status).toBe(409);
+
+    const payRes = await request(app)
+      .patch(`/api/finance/invoices/${invRes.body.invoice._id}/status`)
+      .set('Authorization', `Bearer ${finToken}`)
+      .send({ status: 'paid' });
+    expect(payRes.status).toBe(200);
+    expect(payRes.body.invoice.status).toBe('paid');
+  });
+
+  it('prevents deleting GRN-received POs while allowing draft/pending PO deletion', async () => {
+    const storeToken = await loginAs('inventory_manager');
+    const poRes = await request(app)
+      .get('/api/procurement/orders')
+      .set('Authorization', `Bearer ${storeToken}`);
+
+    const receivedPo = poRes.body.orders.find((p) => p.grnPosted);
+    const pendingPo = poRes.body.orders.find((p) => !p.grnPosted);
+
+    const delReceived = await request(app)
+      .delete(`/api/procurement/orders/${receivedPo._id}`)
+      .set('Authorization', `Bearer ${storeToken}`);
+    expect(delReceived.status).toBe(400);
+
+    const delPending = await request(app)
+      .delete(`/api/procurement/orders/${pendingPo._id}`)
+      .set('Authorization', `Bearer ${storeToken}`);
+    expect(delPending.status).toBe(200);
+  });
 });

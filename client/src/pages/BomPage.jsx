@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Layers } from 'lucide-react';
+import { Plus, Layers, Pencil } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -23,6 +23,8 @@ export default function BomPage() {
 
   const [selectedSku, setSelectedSku] = useState('');
   const [open, setOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ revision: '', laborProcessCost: 0 });
   const [form, setForm] = useState({
     productSku: 'NX-CPL-310',
     productName: 'Stainless Quick-Lock Coupling QC-310',
@@ -119,6 +121,25 @@ export default function BomPage() {
               ? `Material + Labor/Process Cost: ${formatInr(activeBom.totalUnitCost)} / unit · Max buildable from current stock: ${activeBom.maxBuildableUnits} units`
               : ''
           }
+          action={
+            canWrite &&
+            activeBom && (
+              <Button
+                variant="secondary"
+                className="px-3 py-1.5 text-xs"
+                onClick={() => {
+                  setEditForm({
+                    revision: activeBom.revision,
+                    laborProcessCost: activeBom.laborProcessCost,
+                  });
+                  setEditOpen(true);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Update BOM
+              </Button>
+            )
+          }
           className="lg:col-span-2"
         >
           {activeBom ? (
@@ -197,6 +218,36 @@ export default function BomPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit">Save BOM</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={editOpen} title={`Update BOM — ${activeBom?.productSku || ''}`} onClose={() => setEditOpen(false)}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await actions.updateBom(activeBom._id, {
+                revision: editForm.revision,
+                laborProcessCost: Number(editForm.laborProcessCost),
+              });
+              toast(`Updated ${activeBom.productSku} (${editForm.revision})`, 'success');
+              setEditOpen(false);
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+          }}
+          className="space-y-3"
+        >
+          <Field label="Revision">
+            <input required value={editForm.revision} onChange={(e) => setEditForm({ ...editForm, revision: e.target.value })} className={inputClass} />
+          </Field>
+          <Field label="Labor & CNC Process Cost (INR)">
+            <input type="number" min="0" required value={editForm.laborProcessCost} onChange={(e) => setEditForm({ ...editForm, laborProcessCost: e.target.value })} className={inputClass} />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setEditOpen(false)}>Cancel</Button>
+            <Button type="submit">Update Cost Roll-Up</Button>
           </div>
         </form>
       </Modal>

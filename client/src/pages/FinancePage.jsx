@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, CheckCircle2, IndianRupee, Receipt, Wallet } from 'lucide-react';
+import { Plus, CheckCircle2, IndianRupee, Receipt, Wallet, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -138,6 +138,30 @@ export default function FinancePage() {
               { key: 'category', label: 'Category' },
               { key: 'description', label: 'Description' },
               { key: 'amount', label: 'Amount', render: (r) => formatInr(r.amount) },
+              {
+                key: 'action',
+                label: 'Manage',
+                render: (r) =>
+                  canFinance ? (
+                    <Button
+                      variant="danger"
+                      className="px-2 py-1 text-xs"
+                      aria-label={`Delete ${r.voucherNo}`}
+                      onClick={async () => {
+                        try {
+                          await actions.deleteExpense(r._id);
+                          toast(`Deleted ${r.voucherNo}`, 'info');
+                        } catch (err) {
+                          toast(err.message, 'error');
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-slate-500">—</span>
+                  ),
+              },
             ]}
           />
         </Panel>

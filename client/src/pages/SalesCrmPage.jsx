@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, FileText, Trash2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -20,6 +20,17 @@ export default function SalesCrmPage() {
   const { data, actions } = useErpData();
   const toast = useToast();
   const canSales = can('admin', 'sales_exec', 'plant_manager');
+  const canCrmManage = can('admin', 'sales_exec');
+  const canInvoice = can('admin', 'sales_exec', 'finance_officer');
+
+  const [custOpen, setCustOpen] = useState(false);
+  const [custForm, setCustForm] = useState({
+    code: '',
+    name: '',
+    city: 'Pune, MH',
+    segment: 'Industrial',
+    creditLimit: 2500000,
+  });
 
   const [soOpen, setSoOpen] = useState(false);
   const [soForm, setSoForm] = useState({
@@ -90,18 +101,26 @@ export default function SalesCrmPage() {
         title="Sales & CRM"
         subtitle="Fictional B2B customers, sales pipeline leads, and confirmed manufacturing orders."
         actions={
-          canSales && (
-            <>
-              <Button variant="secondary" onClick={() => setLeadOpen(true)}>
-                <Plus className="h-4 w-4" />
-                Add Lead
-              </Button>
+          <div className="flex flex-wrap gap-2">
+            {canCrmManage && (
+              <>
+                <Button variant="secondary" onClick={() => setCustOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  Add Customer
+                </Button>
+                <Button variant="secondary" onClick={() => setLeadOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  Add Lead
+                </Button>
+              </>
+            )}
+            {canSales && (
               <Button onClick={openSo}>
                 <Plus className="h-4 w-4" />
                 New Sales Order
               </Button>
-            </>
-          )
+            )}
+          </div>
         }
       />
 
@@ -115,6 +134,32 @@ export default function SalesCrmPage() {
             { key: 'totalValue', label: 'Order Value', render: (r) => <span className="tabular-nums">{formatInr(r.totalValue)}</span> },
             { key: 'deliveryDate', label: 'Delivery Due', render: (r) => formatDate(r.deliveryDate) },
             { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'action',
+              label: 'Invoice',
+              render: (r) => {
+                const invoiced = data.invoices.some((inv) => inv.soNumber === r.soNumber);
+                if (invoiced) return <span className="text-xs text-teal-400">Invoiced</span>;
+                if (!canInvoice) return <span className="text-xs text-slate-500">Read-only</span>;
+                return (
+                  <Button
+                    variant="secondary"
+                    className="px-2.5 py-1 text-xs"
+                    onClick={async () => {
+                      try {
+                        await actions.generateInvoiceFromOrder(r._id);
+                        toast(`Generated invoice for ${r.soNumber}`, 'success');
+                      } catch (err) {
+                        toast(err.message, 'error');
+                      }
+                    }}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Generate Invoice
+                  </Button>
+                );
+              },
+            },
           ]}
         />
       </Panel>
@@ -141,6 +186,51 @@ export default function SalesCrmPage() {
               { key: 'stage', label: 'Stage' },
               { key: 'estimatedValue', label: 'Est. Value', render: (r) => formatInr(r.estimatedValue) },
               { key: 'probability', label: 'Win %', render: (r) => `${r.probability}%` },
+              {
+                key: 'action',
+                label: 'Actions',
+                render: (r) =>
+                  canCrmManage ? (
+                    <div className="flex items-center gap-1.5">
+                      {r.stage !== 'Won' && (
+                        <Button
+                          variant="secondary"
+                          className="px-2 py-1 text-xs"
+                          aria-label={`Advance ${r.leadNo}`}
+                          onClick={async () => {
+                            const order = ['Discovery', 'Qualified', 'Proposal', 'Negotiation', 'Won'];
+                            const next = order[Math.min(order.length - 1, order.indexOf(r.stage) + 1)];
+                            try {
+                              await actions.advanceLeadStage(r._id, next);
+                              toast(`${r.leadNo} moved to ${next}`, 'success');
+                            } catch (err) {
+                              toast(err.message, 'error');
+                            }
+                          }}
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="danger"
+                        className="px-2 py-1 text-xs"
+                        aria-label={`Delete ${r.leadNo}`}
+                        onClick={async () => {
+                          try {
+                            await actions.deleteLead(r._id);
+                            toast(`Removed ${r.leadNo}`, 'info');
+                          } catch (err) {
+                            toast(err.message, 'error');
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-500">Read-only</span>
+                  ),
+              },
             ]}
           />
         </Panel>
@@ -208,6 +298,54 @@ export default function SalesCrmPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setLeadOpen(false)}>Cancel</Button>
             <Button type="submit">Save Lead</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={custOpen} title="Add Fictional Customer" onClose={() => setCustOpen(false)}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await actions.createCustomer({
+                ...custForm,
+                creditLimit: Number(custForm.creditLimit),
+              });
+              toast(`Added customer ${custForm.name}`, 'success');
+              setCustForm({ code: '', name: '', city: 'Pune, MH', segment: 'Industrial', creditLimit: 2500000 });
+              setCustOpen(false);
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+          }}
+          className="space-y-3"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Customer Code">
+              <input required value={custForm.code} onChange={(e) => setCustForm({ ...custForm, code: e.target.value })} className={inputClass} placeholder="CUS-208" />
+            </Field>
+            <Field label="Segment">
+              <select value={custForm.segment} onChange={(e) => setCustForm({ ...custForm, segment: e.target.value })} className={inputClass}>
+                <option value="OEM">OEM</option>
+                <option value="Industrial">Industrial</option>
+                <option value="Distributor">Distributor</option>
+              </select>
+            </Field>
+          </div>
+          <Field label="Company Name">
+            <input required value={custForm.name} onChange={(e) => setCustForm({ ...custForm, name: e.target.value })} className={inputClass} placeholder="Fictional buyer name" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="City">
+              <input required value={custForm.city} onChange={(e) => setCustForm({ ...custForm, city: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Credit Limit (INR)">
+              <input type="number" min="0" required value={custForm.creditLimit} onChange={(e) => setCustForm({ ...custForm, creditLimit: e.target.value })} className={inputClass} />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setCustOpen(false)}>Cancel</Button>
+            <Button type="submit">Create Customer</Button>
           </div>
         </form>
       </Modal>

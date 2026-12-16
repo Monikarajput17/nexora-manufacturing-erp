@@ -72,8 +72,8 @@ export default function DashboardPage() {
           action={<SimulatedTag label="Simulated Trend Series" />}
           className="lg:col-span-2"
         >
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-64 w-full min-w-0">
+            <ResponsiveContainer width="100%" height={256} minWidth={0}>
               <AreaChart data={d.monthlyRevenueTrend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                 <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} />

@@ -143,4 +143,18 @@ router.post(
   }),
 );
 
+router.delete(
+  '/orders/:id',
+  requireRole('admin', 'inventory_manager'),
+  asyncHandler(async (req, res) => {
+    const po = await PurchaseOrder.findById(req.params.id);
+    if (!po) throw new ApiError(404, 'PO_NOT_FOUND', 'Purchase order not found');
+    if (po.grnPosted || po.status === 'received') {
+      throw new ApiError(400, 'CANNOT_DELETE_RECEIVED_PO', 'Cannot delete a PO after GRN is posted');
+    }
+    await PurchaseOrder.findByIdAndDelete(req.params.id);
+    res.json({ deleted: true, id: req.params.id });
+  }),
+);
+
 export default router;

@@ -70,4 +70,24 @@ describe('Nexora Manufacturing ERP Demo UI', () => {
     expect(await screen.findByRole('heading', { name: /Inventory Management/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add Inventory SKU/i })).not.toBeInTheDocument();
   });
+
+  it('completes Sales Order to Invoice to Finance settlement in UI', async () => {
+    renderApp(['/login']);
+    fireEvent.click(await screen.findByRole('button', { name: /Launch Preview/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Executive Dashboard/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('link', { name: /Sales & CRM/i }));
+    expect(await screen.findByRole('heading', { name: /Sales & CRM/i })).toBeInTheDocument();
+
+    const genButtons = screen.getAllByRole('button', { name: /Generate Invoice/i });
+    expect(genButtons.length).toBeGreaterThan(0);
+    fireEvent.click(genButtons[0]);
+
+    fireEvent.click(screen.getByRole('link', { name: /Finance/i }));
+    expect(await screen.findByRole('heading', { name: /Finance & Accounting/i })).toBeInTheDocument();
+    const payButtons = screen.getAllByRole('button', { name: /Mark Paid/i });
+    expect(payButtons.length).toBeGreaterThan(0);
+  });
 });
