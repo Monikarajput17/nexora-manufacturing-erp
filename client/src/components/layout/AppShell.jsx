@@ -136,7 +136,7 @@ export default function AppShell() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-800 bg-slate-950/90 px-4 py-3 backdrop-blur lg:px-6">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/90 px-4 py-3 backdrop-blur lg:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -146,10 +146,13 @@ export default function AppShell() {
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
-            <div className="text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                DEMO ENVIRONMENT
+              </span>
               <span className="font-semibold text-slate-200">NEXORA MANUFACTURING ERP DEMO</span>
-              <span className="mx-2 text-slate-600">•</span>
-              <span>Pune, India (Fictional Sandbox)</span>
+              <span className="hidden text-slate-600 sm:inline">•</span>
+              <span className="hidden sm:inline">Nexora Industrial Works · Pune, India (Synthetic Data)</span>
             </div>
           </div>
 
@@ -171,6 +174,10 @@ export default function AppShell() {
         <main className="flex-1 p-4 lg:p-6">
           <Outlet />
         </main>
+
+        <footer className="border-t border-slate-800/80 bg-slate-950/60 px-4 py-2.5 text-[11px] text-slate-500 lg:px-6">
+          DEMO ENVIRONMENT — Fictional entity (Nexora Industrial Works, Pune) &amp; synthetic evaluation data only. Not a production-certified system; GST, e-Way Bill, payroll, and PLC telemetry are simulated.
+        </footer>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Download, FileJson } from 'lucide-react';
+import { Download, FileJson, BarChart3, Boxes, Factory } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -10,8 +10,8 @@ import {
 } from 'recharts';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { exportJsonFile, exportRowsToCsv, formatInr } from '../lib/format';
-import { Button, PageHeader, Panel } from '../components/ui/Primitives';
+import { exportJsonFile, exportRowsToCsv, formatInr, formatNumber } from '../lib/format';
+import { Button, MetricCard, PageHeader, Panel } from '../components/ui/Primitives';
 
 export default function ReportsPage() {
   const { data } = useErpData();
@@ -96,6 +96,30 @@ export default function ReportsPage() {
           </>
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard
+          label="Total Stock Value"
+          value={formatInr(data.inventory.reduce((s, i) => s + i.qty * i.unitCost, 0))}
+          hint={`${formatNumber(data.inventory.length)} active SKUs`}
+          tone="teal"
+          icon={Boxes}
+        />
+        <MetricCard
+          label="Work Orders Tracked"
+          value={formatNumber(data.workOrders.length)}
+          hint={`${formatNumber(data.boms.length)} active BOM structures`}
+          tone="sky"
+          icon={Factory}
+        />
+        <MetricCard
+          label="Invoiced Revenue"
+          value={formatInr(data.invoices.reduce((s, i) => s + i.totalAmount, 0))}
+          hint="Synthetic demo billing total"
+          tone="ochre"
+          icon={BarChart3}
+        />
+      </div>
 
       <Panel title="Warehouse Stock Valuation (INR)" subtitle="Aggregated across Pune Chakan, Bhosari, Finished Goods & QA stores">
         <div className="h-72 w-full min-w-0">

@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Plus, FastForward, PauseCircle, PlayCircle } from 'lucide-react';
+import { Plus, FastForward, PauseCircle, PlayCircle, Factory, CheckCircle2, Clock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate } from '../lib/format';
+import { formatDate, formatNumber } from '../lib/format';
 import {
   Button,
   DataTable,
   Field,
+  MetricCard,
   Modal,
   PageHeader,
   Panel,
@@ -70,6 +71,30 @@ export default function ProductionPage() {
           )
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard
+          label="Active / Queued WOs"
+          value={formatNumber(data.workOrders.filter((w) => w.status === 'active' || w.status === 'queued').length)}
+          hint="In progress across 4 Pune lines"
+          tone="teal"
+          icon={Factory}
+        />
+        <MetricCard
+          label="Completed WOs"
+          value={formatNumber(data.workOrders.filter((w) => w.status === 'completed').length)}
+          hint="Passed final testing stage"
+          tone="sky"
+          icon={CheckCircle2}
+        />
+        <MetricCard
+          label="Units Scheduled"
+          value={formatNumber(data.workOrders.reduce((s, w) => s + w.targetQty, 0))}
+          hint={`${formatNumber(data.workOrders.reduce((s, w) => s + w.completedQty, 0))} units completed`}
+          tone="ochre"
+          icon={Clock}
+        />
+      </div>
 
       <Panel title="Work Order Schedule" subtitle="Stages: Planned → Machining → Assembly → Testing → Completed">
         <DataTable

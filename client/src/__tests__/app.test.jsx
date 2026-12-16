@@ -31,6 +31,7 @@ describe('Nexora Manufacturing ERP Demo UI', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Executive Dashboard/i })).toBeInTheDocument();
     });
+    expect(screen.getAllByText(/DEMO ENVIRONMENT/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Simulated Offline Preview/i)).toBeInTheDocument();
   });
 
@@ -49,6 +50,10 @@ describe('Nexora Manufacturing ERP Demo UI', () => {
 
     fireEvent.click(screen.getByRole('link', { name: /Inventory/i }));
     expect(await screen.findByRole('heading', { name: /Inventory Management/i })).toBeInTheDocument();
+    const ledgerButtons = screen.getAllByRole('button', { name: /Ledger/i });
+    fireEvent.click(ledgerButtons[0]);
+    expect(await screen.findByText(/Stock Ledger —/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Close dialog/i }));
 
     fireEvent.click(screen.getByRole('link', { name: /Settings/i }));
     expect(await screen.findByRole('heading', { name: /Settings & RBAC Diagnostics/i })).toBeInTheDocument();
@@ -68,6 +73,10 @@ describe('Nexora Manufacturing ERP Demo UI', () => {
 
     fireEvent.click(screen.getByRole('link', { name: /Inventory/i }));
     expect(await screen.findByRole('heading', { name: /Inventory Management/i })).toBeInTheDocument();
+    const ledgerButtons = screen.getAllByRole('button', { name: /Ledger/i });
+    fireEvent.click(ledgerButtons[0]);
+    expect(await screen.findByText(/Stock Ledger —/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Close dialog/i }));
     expect(screen.queryByRole('button', { name: /Add Inventory SKU/i })).not.toBeInTheDocument();
   });
 

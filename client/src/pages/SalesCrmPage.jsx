@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Plus, FileText, Trash2, ArrowRight } from 'lucide-react';
+import { Plus, FileText, Trash2, ArrowRight, Briefcase, Users, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatInr } from '../lib/format';
+import { formatDate, formatInr, formatNumber } from '../lib/format';
 import {
   Button,
   DataTable,
   Field,
+  MetricCard,
   Modal,
   PageHeader,
   Panel,
@@ -123,6 +124,30 @@ export default function SalesCrmPage() {
           </div>
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard
+          label="Sales Order Book"
+          value={formatInr(data.salesOrders.reduce((s, o) => s + o.totalValue, 0))}
+          hint={`${formatNumber(data.salesOrders.length)} active & completed orders`}
+          tone="teal"
+          icon={Briefcase}
+        />
+        <MetricCard
+          label="Pipeline Prospects"
+          value={formatInr(data.leads.reduce((s, l) => s + l.estimatedValue, 0))}
+          hint={`${formatNumber(data.leads.length)} open B2B opportunities`}
+          tone="sky"
+          icon={TrendingUp}
+        />
+        <MetricCard
+          label="Customer Accounts"
+          value={formatNumber(data.customers.length)}
+          hint="Fictional industrial & OEM buyers"
+          tone="ochre"
+          icon={Users}
+        />
+      </div>
 
       <Panel title="Sales Orders">
         <DataTable

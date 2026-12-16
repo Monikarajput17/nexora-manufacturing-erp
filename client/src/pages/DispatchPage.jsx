@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Plus, Truck } from 'lucide-react';
+import { Plus, Truck, PackageCheck, Navigation } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate } from '../lib/format';
+import { formatDate, formatNumber } from '../lib/format';
 import {
   Button,
   DataTable,
   Field,
+  MetricCard,
   Modal,
   PageHeader,
   Panel,
@@ -63,6 +64,30 @@ export default function DispatchPage() {
           </>
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard
+          label="Planned / Loading"
+          value={formatNumber(data.dispatches.filter((d) => d.status === 'planned' || d.status === 'loading').length)}
+          hint="Staged at Pune loading bays"
+          tone="ochre"
+          icon={Truck}
+        />
+        <MetricCard
+          label="In Transit"
+          value={formatNumber(data.dispatches.filter((d) => d.status === 'in-transit').length)}
+          hint="Simulated e-Way Bills active"
+          tone="sky"
+          icon={Navigation}
+        />
+        <MetricCard
+          label="Delivered"
+          value={formatNumber(data.dispatches.filter((d) => d.status === 'delivered').length)}
+          hint="Completed customer handoffs"
+          tone="teal"
+          icon={PackageCheck}
+        />
+      </div>
 
       <Panel title="Outbound Shipments">
         <DataTable

@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Plus, CheckCircle } from 'lucide-react';
+import { Plus, CheckCircle, ShieldCheck, AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate } from '../lib/format';
+import { formatDate, formatNumber } from '../lib/format';
 import {
   Button,
   DataTable,
   Field,
+  MetricCard,
   Modal,
   PageHeader,
   Panel,
@@ -89,6 +90,34 @@ export default function QualityPage() {
           )
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard
+          label="Avg First-Pass Yield"
+          value={
+            data.inspections.length
+              ? `${(data.inspections.reduce((s, i) => s + i.yieldPct, 0) / data.inspections.length).toFixed(1)}%`
+              : '100%'
+          }
+          hint={`${formatNumber(data.inspections.length)} inspections logged`}
+          tone="teal"
+          icon={ShieldCheck}
+        />
+        <MetricCard
+          label="Flagged Lots (<95%)"
+          value={formatNumber(data.inspections.filter((i) => i.status === 'flagged').length)}
+          hint="Requires root-cause review"
+          tone="ochre"
+          icon={AlertTriangle}
+        />
+        <MetricCard
+          label="Open CAPA Actions"
+          value={formatNumber(data.capa.filter((c) => c.status !== 'closed').length)}
+          hint={`${formatNumber(data.capa.filter((c) => c.status === 'closed').length)} closed`}
+          tone="sky"
+          icon={ClipboardCheck}
+        />
+      </div>
 
       <Panel title="Lot Inspection Log" subtitle="Yield below 95% automatically flags the lot for CAPA review">
         <DataTable

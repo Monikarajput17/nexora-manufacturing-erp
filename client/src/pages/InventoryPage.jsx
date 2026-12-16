@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Plus, ArrowUpDown } from 'lucide-react';
+import { Plus, ArrowUpDown, History, Boxes, AlertTriangle, Warehouse } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatInr, formatNumber } from '../lib/format';
+import { formatDate, formatInr, formatNumber } from '../lib/format';
 import {
   Button,
   DataTable,
   Field,
+  MetricCard,
   Modal,
   PageHeader,
   Panel,
@@ -47,6 +48,16 @@ export default function InventoryPage() {
     refCode: 'ADJ-MANUAL',
     note: 'Cycle verification',
   });
+  const [historyState, setHistoryState] = useState({ open: false, item: null, rows: [] });
+
+  const openMovements = async (item) => {
+    try {
+      const rows = await actions.getInventoryMovements(item._id);
+      setHistoryState({ open: true, item, rows });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
 
   const canWrite = can('admin', 'inventory_manager', 'plant_manager');
 
@@ -98,6 +109,15 @@ export default function InventoryPage() {
     }
   };
 
+  const totalValuation = useMemo(
+    () => data.inventory.reduce((sum, i) => sum + Number(i.totalValue || 0), 0),
+    [data.inventory],
+  );
+  const lowCount = useMemo(
+    () => data.inventory.filter((i) => i.qty <= i.reorderLevel).length,
+    [data.inventory],
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -113,6 +133,12 @@ export default function InventoryPage() {
           )
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard label="Active SKUs" value={formatNumber(data.inventory.length)} hint="Across 4 Pune warehouse zones" tone="teal" icon={Boxes} />
+        <MetricCard label="Stock Valuation" value={formatInr(totalValuation)} hint="Weighted unit cost rollup" tone="sky" icon={Warehouse} />
+        <MetricCard label="Reorder Alerts" value={formatNumber(lowCount)} hint="SKUs at or below safety level" tone={lowCount > 0 ? 'ochre' : 'teal'} icon={AlertTriangle} />
+      </div>
 
       <Panel>
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -187,22 +213,31 @@ export default function InventoryPage() {
             {
               key: 'actions',
               label: 'Action',
-              render: (r) =>
-                canWrite ? (
+              render: (r) => (
+                <div className="flex items-center gap-1.5">
                   <Button
                     variant="secondary"
                     className="px-2.5 py-1 text-xs"
-                    onClick={() => {
-                      setAdjustItem(r);
-                      setAdjForm({ movementType: 'IN', qty: 25, refCode: 'ADJ-PUNE', note: 'Stock adjustment' });
-                    }}
+                    onClick={() => openMovements(r)}
                   >
-                    <ArrowUpDown className="h-3.5 w-3.5" />
-                    Adjust
+                    <History className="h-3.5 w-3.5" />
+                    Ledger
                   </Button>
-                ) : (
-                  <span className="text-xs text-slate-500">Read-only</span>
-                ),
+                  {canWrite && (
+                    <Button
+                      variant="secondary"
+                      className="px-2.5 py-1 text-xs"
+                      onClick={() => {
+                        setAdjustItem(r);
+                        setAdjForm({ movementType: 'IN', qty: 25, refCode: 'ADJ-PUNE', note: 'Stock adjustment' });
+                      }}
+                    >
+                      <ArrowUpDown className="h-3.5 w-3.5" />
+                      Adjust
+                    </Button>
+                  )}
+                </div>
+              ),
             },
           ]}
         />
@@ -301,6 +336,31 @@ export default function InventoryPage() {
             <Button type="submit">Apply Adjustment</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={historyState.open}
+        title={`Stock Ledger — ${historyState.item?.sku || ''}`}
+        onClose={() => setHistoryState({ open: false, item: null, rows: [] })}
+      >
+        <div className="max-h-80 space-y-2 overflow-y-auto">
+          {historyState.rows.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-400">No stock movements recorded yet.</p>
+          ) : (
+            historyState.rows.map((m) => (
+              <div key={m._id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+                <div>
+                  <div className="font-semibold text-white">{m.movementType} · {m.refCode}</div>
+                  <div className="mt-0.5 text-slate-400">{m.note || 'Stock transaction'}</div>
+                  <div className="mt-1 text-[11px] text-slate-500">{m.actorName} · {formatDate(m.createdAt)}</div>
+                </div>
+                <span className={`font-mono font-bold ${m.qtyDelta >= 0 ? 'text-teal-300' : 'text-amber-300'}`}>
+                  {m.qtyDelta >= 0 ? `+${m.qtyDelta}` : m.qtyDelta}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
       </Modal>
     </div>
   );

@@ -750,6 +750,25 @@ export function ErpDataProvider({ children }) {
           ),
         }),
       ),
+
+    getInventoryMovements: async (itemId) => {
+      if (mode === 'api') {
+        const res = await apiRequest(`/inventory/${itemId}/movements`, { token });
+        return res.movements || [];
+      }
+      const item = simDb.inventory.find((i) => i._id === itemId);
+      return [
+        {
+          _id: 'sim-mov-1',
+          refCode: 'OPEN-SIM',
+          movementType: 'IN',
+          qtyDelta: item?.qty || 0,
+          note: 'Simulated opening balance (Offline Preview)',
+          actorName: 'System Demo',
+          createdAt: new Date().toISOString(),
+        },
+      ];
+    },
   };
 
   return (

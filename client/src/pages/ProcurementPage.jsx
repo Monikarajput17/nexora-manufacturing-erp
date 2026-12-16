@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Plus, PackageCheck, Trash2 } from 'lucide-react';
+import { Plus, PackageCheck, Trash2, ShoppingBag, Building2, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
-import { formatDate, formatInr } from '../lib/format';
+import { formatDate, formatInr, formatNumber } from '../lib/format';
 import {
   Button,
   DataTable,
   Field,
+  MetricCard,
   Modal,
   PageHeader,
   Panel,
@@ -114,6 +115,30 @@ export default function ProcurementPage() {
           )
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard
+          label="Open Purchase Orders"
+          value={formatNumber(data.purchaseOrders.filter((p) => !p.grnPosted).length)}
+          hint="Pending supplier delivery / GRN"
+          tone="ochre"
+          icon={ShoppingBag}
+        />
+        <MetricCard
+          label="Open PO Value"
+          value={formatInr(data.purchaseOrders.filter((p) => !p.grnPosted).reduce((s, p) => s + p.totalValue, 0))}
+          hint="Committed procurement spend"
+          tone="sky"
+          icon={CheckCircle2}
+        />
+        <MetricCard
+          label="Approved Suppliers"
+          value={formatNumber(data.vendors.length)}
+          hint="Synthetic Maharashtra vendor base"
+          tone="teal"
+          icon={Building2}
+        />
+      </div>
 
       <Panel title="Purchase Orders" subtitle="Posting GRN automatically increments inventory stock">
         <DataTable

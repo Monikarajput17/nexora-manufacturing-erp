@@ -2,7 +2,7 @@
 
 An independent, clean-room manufacturing ERP demonstration application built for the fictional **Nexora Industrial Works** (Pune, India — precision fluid-control valves, pneumatic actuators, and hydraulic manifolds).
 
-> **Notice on Ownership & Licensing:** This workspace was built independently from scratch. No source code, branding, assets, or datasets from any third-party or employer repository were copied. A distribution license has intentionally **not** been selected pending explicit owner approval (`private: true`). See [`DEMO_IP_REVIEW.md`](./DEMO_IP_REVIEW.md) and [`DEPENDENCY_LICENSES.md`](./DEPENDENCY_LICENSES.md).
+> **Notice on Ownership & Licensing:** This workspace was built independently from scratch. No source code, branding, assets, or datasets from any third-party or employer repository were copied. A distribution license has intentionally **not** been selected pending explicit owner approval (`private: true`). See [`DEMO_IP_REVIEW.md`](./DEMO_IP_REVIEW.md), [`DEPENDENCY_LICENSES.md`](./DEPENDENCY_LICENSES.md), and [`BUYER_DEMO_PACK/README.md`](./BUYER_DEMO_PACK/README.md).
 
 ---
 

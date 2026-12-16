@@ -64,29 +64,39 @@ export default function LoginPage() {
         </div>
 
         <div className="max-w-lg space-y-5">
-          <span className="inline-flex items-center gap-2 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-300">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Independent Synthetic Manufacturing Demo
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
+              DEMO ENVIRONMENT
+            </span>
+            <span className="inline-flex items-center gap-2 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-300">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Buyer Evaluation Sandbox
+            </span>
+          </div>
           <h1 className="text-4xl font-bold leading-tight text-white">
             Precision fluid-control manufacturing, orchestrated end-to-end.
           </h1>
           <p className="text-sm leading-relaxed text-slate-300">
-            Built from scratch with synthetic Pune plant operations data covering servo valves,
-            pneumatic actuators, and hydraulic manifolds across 12 interactive ERP modules.
+            Explore <strong>Nexora Industrial Works</strong> (Chakan &amp; Bhosari units, Pune) —
+            an independent evaluation demo covering servo valves, pneumatic actuators, and hydraulic
+            manifolds across 12 interactive ERP modules using 100% synthetic data.
           </p>
-          <div className="grid grid-cols-3 gap-3 pt-2 text-xs">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-              <div className="font-semibold text-teal-300">12 ERP Modules</div>
-              <div className="mt-1 text-slate-400">Dashboard to Settings</div>
+          <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+              <div className="font-semibold text-teal-300">12 Functional ERP Modules</div>
+              <div className="mt-1 text-slate-400">Dashboard, Inventory, Procurement, Production, BOM, QC, CRM, Dispatch, Finance, HR, Reports &amp; Settings</div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-              <div className="font-semibold text-teal-300">8 RBAC Roles</div>
-              <div className="mt-1 text-slate-400">Scoped permissions</div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+              <div className="font-semibold text-teal-300">8-Role RBAC &amp; Validation</div>
+              <div className="mt-1 text-slate-400">JWT HS256, bcryptjs, Zod request validation, and clearly badged simulated features</div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-              <div className="font-semibold text-amber-300">100% Fictional</div>
-              <div className="mt-1 text-slate-400">Synthetic demo data</div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+              <div className="font-semibold text-teal-300">Live Workflows</div>
+              <div className="mt-1 text-slate-400">PO → GRN stock update, BOM cost roll-up, SO → 18% GST Invoice → Settlement</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+              <div className="font-semibold text-amber-300">100% Fictional Sandbox</div>
+              <div className="mt-1 text-slate-400">Synthetic Pune employees, vendors, customers, and simulated statutory outputs</div>
             </div>
           </div>
         </div>
@@ -101,10 +111,16 @@ export default function LoginPage() {
 
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-800 bg-slate-900/70 p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              DEMO ENVIRONMENT
+            </span>
+            <span className="text-[11px] text-slate-400">Nexora Industrial Works · Pune</span>
+          </div>
           <div>
             <h2 className="text-xl font-bold text-white">Sign in to Nexora ERP Demo</h2>
             <p className="mt-1 text-xs text-slate-400">
-              Use registered credentials or choose a Safe Demo Sandbox role below.
+              Evaluate with Safe Demo Login below or authenticate using seeded credentials.
             </p>
           </div>
 
