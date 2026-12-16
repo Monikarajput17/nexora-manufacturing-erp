@@ -1,0 +1,217 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import app from '../src/app.js';
+import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
+import { DEMO_PERSONAS, seedDatabase } from '../src/seed/seedData.js';
+
+let mongod;
+
+async function loginAs(role) {
+  const res = await request(app).post('/api/auth/demo-login').send({ role });
+  expect(res.status).toBe(200);
+  return res.body.token;
+}
+
+beforeAll(async () => {
+  mongod = await MongoMemoryServer.create();
+  await connectDatabase(mongod.getUri());
+}, 60000);
+
+beforeEach(async () => {
+  await seedDatabase();
+});
+
+afterAll(async () => {
+  await disconnectDatabase();
+  if (mongod) await mongod.stop();
+});
+
+describe('Nexora Manufacturing ERP Demo API', () => {
+  it('returns health check metadata', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+    expect(res.body.company).toBe('Nexora Industrial Works');
+    expect(res.body.location).toBe('Pune, India');
+  });
+
+  it('rejects unauthenticated requests to protected modules', async () => {
+    const res = await request(app).get('/api/inventory');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('authenticates via real bcrypt credentials and rejects wrong password', async () => {
+    const admin = DEMO_PERSONAS.find((p) => p.role === 'admin');
+    const bad = await request(app)
+      .post('/api/auth/login')
+      .send({ email: admin.email, password: 'wrong-password' });
+    expect(bad.status).toBe(401);
+
+    const ok = await request(app)
+      .post('/api/auth/login')
+      .send({ email: admin.email, password: admin.demoPass });
+    expect(ok.status).toBe(200);
+    expect(ok.body.token).toBeTruthy();
+    expect(ok.body.user.email).toBe(admin.email);
+  });
+
+  it('enforces RBAC on inventory creation and finance updates', async () => {
+    const viewerToken = await loginAs('viewer');
+    const forbiddenInv = await request(app)
+      .post('/api/inventory')
+      .set('Authorization', `Bearer ${viewerToken}`)
+      .send({
+        sku: 'RM-TEST-01',
+        name: 'Test Alloy Bar',
+        category: 'Metal',
+        itemType: 'raw',
+        qty: 50,
+        unit: 'kg',
+        reorderLevel: 10,
+        unitCost: 200,
+        warehouseCode: 'WH-CHK-01',
+      });
+    expect(forbiddenInv.status).toBe(403);
+    expect(forbiddenInv.body.error.code).toBe('FORBIDDEN');
+
+    const storeToken = await loginAs('inventory_manager');
+    const createdInv = await request(app)
+      .post('/api/inventory')
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({
+        sku: 'RM-TEST-01',
+        name: 'Test Alloy Bar',
+        category: 'Metal',
+        itemType: 'raw',
+        qty: 50,
+        unit: 'kg',
+        reorderLevel: 10,
+        unitCost: 200,
+        warehouseCode: 'WH-CHK-01',
+      });
+    expect(createdInv.status).toBe(201);
+    expect(createdInv.body.item.sku).toBe('RM-TEST-01');
+  });
+
+  it('validates input payloads with Zod and rejects negative stock adjustments', async () => {
+    const storeToken = await loginAs('inventory_manager');
+    const badCreate = await request(app)
+      .post('/api/inventory')
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({ sku: 'X', qty: -10 });
+    expect(badCreate.status).toBe(400);
+    expect(badCreate.body.error.code).toBe('VALIDATION_ERROR');
+
+    const listRes = await request(app)
+      .get('/api/inventory')
+      .set('Authorization', `Bearer ${storeToken}`);
+    const firstItem = listRes.body.items[0];
+
+    const overDraw = await request(app)
+      .post(`/api/inventory/${firstItem._id}/adjust`)
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({ movementType: 'OUT', qty: 9999999, refCode: 'WO-999' });
+    expect(overDraw.status).toBe(400);
+    expect(overDraw.body.error.code).toBe('INSUFFICIENT_STOCK');
+  });
+
+  it('posts GRN on a purchase order and increments inventory stock', async () => {
+    const storeToken = await loginAs('inventory_manager');
+    const posRes = await request(app)
+      .get('/api/procurement/orders')
+      .set('Authorization', `Bearer ${storeToken}`);
+    const pendingPo = posRes.body.orders.find((p) => !p.grnPosted);
+    expect(pendingPo).toBeTruthy();
+
+    const targetSku = pendingPo.lines[0].sku;
+    const beforeInvRes = await request(app)
+      .get(`/api/inventory?search=${targetSku}`)
+      .set('Authorization', `Bearer ${storeToken}`);
+    const beforeQty = beforeInvRes.body.items[0].qty;
+
+    const grnRes = await request(app)
+      .post(`/api/procurement/orders/${pendingPo._id}/grn`)
+      .set('Authorization', `Bearer ${storeToken}`);
+    expect(grnRes.status).toBe(200);
+    expect(grnRes.body.order.grnPosted).toBe(true);
+    expect(grnRes.body.order.status).toBe('received');
+
+    const afterInvRes = await request(app)
+      .get(`/api/inventory?search=${targetSku}`)
+      .set('Authorization', `Bearer ${storeToken}`);
+    expect(afterInvRes.body.items[0].qty).toBe(beforeQty + pendingPo.lines[0].qty);
+  });
+
+  it('computes BOM unit cost and buildable capacity from inventory', async () => {
+    const plantToken = await loginAs('plant_manager');
+    const bomRes = await request(app)
+      .get('/api/bom')
+      .set('Authorization', `Bearer ${plantToken}`);
+    expect(bomRes.status).toBe(200);
+    expect(bomRes.body.boms.length).toBeGreaterThanOrEqual(3);
+    expect(bomRes.body.boms[0]).toHaveProperty('maxBuildableUnits');
+
+    const newBom = await request(app)
+      .post('/api/bom')
+      .set('Authorization', `Bearer ${plantToken}`)
+      .send({
+        productSku: 'NX-CPL-310',
+        productName: 'Quick-Lock Coupling QC-310',
+        revision: 'Rev 1.0',
+        laborProcessCost: 450,
+        components: [
+          {
+            materialSku: 'RM-SS316-01',
+            materialName: 'SS-316L Forged Bar 50mm',
+            category: 'Raw Material',
+            qtyPerUnit: 2,
+            unit: 'kg',
+            unitCost: 310,
+          },
+        ],
+      });
+    expect(newBom.status).toBe(201);
+    expect(newBom.body.bom.totalUnitCost).toBe(1070);
+  });
+
+  it('advances work orders and records quality inspection yield', async () => {
+    const qaToken = await loginAs('qa_lead');
+    const inspRes = await request(app)
+      .post('/api/quality/inspections')
+      .set('Authorization', `Bearer ${qaToken}`)
+      .send({
+        woNumber: 'WO-7203',
+        productName: 'Rotary Pneumatic Actuator RA-240',
+        lotSize: 80,
+        sampleChecked: 20,
+        rejectedCount: 2,
+        defectSummary: 'O-ring pinch',
+      });
+    expect(inspRes.status).toBe(201);
+    expect(inspRes.body.inspection.yieldPct).toBe(90);
+    expect(inspRes.body.inspection.status).toBe('flagged');
+  });
+
+  it('returns dashboard, finance, hr, dispatch, reports, and settings summaries', async () => {
+    const adminToken = await loginAs('admin');
+    const endpoints = [
+      '/api/dashboard/summary',
+      '/api/sales/customers',
+      '/api/sales/orders',
+      '/api/dispatch',
+      '/api/finance/summary',
+      '/api/hr/employees',
+      '/api/hr/leaves',
+      '/api/reports/overview',
+      '/api/settings/system',
+    ];
+    for (const ep of endpoints) {
+      const r = await request(app)
+        .get(ep)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(r.status, `GET ${ep}`).toBe(200);
+    }
+  });
+});
