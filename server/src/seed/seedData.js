@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import User from '../models/User.js';
+import SystemConfig from '../models/SystemConfig.js';
 import InventoryItem from '../models/InventoryItem.js';
 import StockMovement from '../models/StockMovement.js';
 import Vendor from '../models/Vendor.js';
@@ -44,6 +45,7 @@ export async function seedDatabase(options = {}) {
 
   await Promise.all([
     User.deleteMany({}),
+    SystemConfig.deleteMany({}),
     InventoryItem.deleteMany({}),
     StockMovement.deleteMany({}),
     Vendor.deleteMany({}),

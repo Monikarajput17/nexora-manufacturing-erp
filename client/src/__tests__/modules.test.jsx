@@ -195,4 +195,62 @@ describe('Remaining 6 ERP UI Modules & Login Error Handling', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save Expense/i }));
     expect(await screen.findByText(/Expense voucher recorded/i)).toBeInTheDocument();
   });
+
+  it('exercises full Admin Settings (register user, change role/status, edit plant settings) and enforces viewer RBAC', async () => {
+    await enterPreviewAsAdmin();
+
+    fireEvent.click(screen.getByRole('link', { name: /Settings/i }));
+    expect(await screen.findByRole('heading', { name: /Settings & RBAC Diagnostics/i })).toBeInTheDocument();
+
+    // Register User
+    fireEvent.click(screen.getByRole('button', { name: /Register User/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Vikramaditya Joshi/i), {
+      target: { value: 'Aniket Deshpande' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/vikram@nexoraworks\.example/i), {
+      target: { value: 'aniket@nexoraworks.example' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Minimum 8 characters/i), {
+      target: { value: 'StrongPass123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+    expect(await screen.findByText(/Registered user Aniket Deshpande/i)).toBeInTheDocument();
+    expect(screen.getByText(/aniket@nexoraworks\.example/i)).toBeInTheDocument();
+
+    // Update Role & Toggle Status
+    fireEvent.change(screen.getByLabelText(/Role for Aniket Deshpande/i), {
+      target: { value: 'qa_lead' },
+    });
+    expect(await screen.findByText(/Updated Aniket Deshpande role/i)).toBeInTheDocument();
+
+    const deactivateBtns = screen.getAllByRole('button', { name: /^Deactivate$/i });
+    fireEvent.click(deactivateBtns[0]);
+    expect(await screen.findByText(/Aniket Deshpande deactivated/i)).toBeInTheDocument();
+
+    // Edit Plant Settings
+    fireEvent.click(screen.getByRole('button', { name: /Edit Plant Settings/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Add Unit/i }));
+    const unitNameInputs = screen.getAllByPlaceholderText(/Unit Name/i);
+    const focusInputs = screen.getAllByPlaceholderText(/Manufacturing Focus/i);
+    fireEvent.change(unitNameInputs[unitNameInputs.length - 1], {
+      target: { value: 'Talegaon Testing Annex' },
+    });
+    fireEvent.change(focusInputs[focusInputs.length - 1], {
+      target: { value: 'Hydraulic Endurance Testing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Settings/i }));
+    expect(await screen.findByText(/Organization and plant unit configuration updated/i)).toBeInTheDocument();
+    expect(screen.getByText(/Talegaon Testing Annex/i)).toBeInTheDocument();
+
+    // Sign out & verify viewer cannot access admin user management
+    fireEvent.click(screen.getByRole('button', { name: /Sign out/i }));
+    fireEvent.change(await screen.findByLabelText(/Select demo role/i), { target: { value: 'viewer' } });
+    fireEvent.click(screen.getByRole('button', { name: /Launch Preview/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Executive Dashboard/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('link', { name: /Settings/i }));
+    expect(await screen.findByText(/Plant Director \(Admin\) role required/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Register User/i })).not.toBeInTheDocument();
+  });
 });

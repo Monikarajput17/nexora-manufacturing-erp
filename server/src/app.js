@@ -5,10 +5,10 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 
 import { config } from './config/env.js';
-import { requireAuth } from './middleware/auth.js';
 import { notFoundHandler, errorHandler } from './utils/errors.js';
 
 import { createAuthRouter } from './routes/auth.js';
+import { createSettingsRouter } from './routes/settings.js';
 import dashboardRoutes from './routes/dashboard.js';
 import inventoryRoutes from './routes/inventory.js';
 import procurementRoutes from './routes/procurement.js';
@@ -57,31 +57,7 @@ export function createApp(cfg = config) {
     });
   });
 
-  app.get('/api/settings/system', requireAuth, (_req, res) => {
-    res.json({
-      company: {
-        name: 'Nexora Industrial Works',
-        location: 'Bhosari MIDC & Chakan Industrial Area, Pune, Maharashtra 411026',
-        currency: 'INR',
-        plants: [
-          { code: 'PUNE-CHK-01', name: 'Chakan Precision Unit 1', focus: 'CNC Machining & Servo Valves', status: 'active' },
-          { code: 'PUNE-BHS-01', name: 'Bhosari Fabrication Unit 2', focus: 'Actuators & Hydraulic Manifolds', status: 'active' },
-        ],
-      },
-      security: {
-        authMethod: 'JWT HS256 + bcryptjs',
-        rbacEnforced: true,
-        validationEngine: 'Zod schema validation',
-        demoLoginEnabled: cfg.enableDemoLogin && !cfg.isProd,
-      },
-      simulatedConnectors: [
-        { id: 'conn-gst', name: 'GST Portal Sync', status: 'simulated', note: 'Synthetic tax summary only' },
-        { id: 'conn-eway', name: 'e-Way Bill Gateway', status: 'simulated', note: 'Generates SIM-EWB demo references' },
-        { id: 'conn-plc', name: 'Shop-Floor PLC Telemetry', status: 'simulated', note: 'Synthetic machine OEE metrics' },
-      ],
-    });
-  });
-
+  app.use('/api/settings', createSettingsRouter(cfg));
   app.use('/api/auth', authLimiter, createAuthRouter(cfg));
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/inventory', inventoryRoutes);

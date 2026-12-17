@@ -308,4 +308,79 @@ describe('Nexora Manufacturing ERP Demo API', () => {
       .set('Authorization', `Bearer ${storeToken}`);
     expect(delPending.status).toBe(200);
   });
+
+  it('allows admin user directory management and system settings updates with RBAC', async () => {
+    const adminToken = await loginAs('admin');
+    const viewerToken = await loginAs('viewer');
+
+    const deniedUsers = await request(app)
+      .get('/api/auth/users')
+      .set('Authorization', `Bearer ${viewerToken}`);
+    expect(deniedUsers.status).toBe(403);
+
+    const listRes = await request(app)
+      .get('/api/auth/users')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.users.length).toBeGreaterThanOrEqual(8);
+
+    const adminUser = listRes.body.users.find((u) => u.role === 'admin');
+    const targetUser = listRes.body.users.find((u) => u.role === 'viewer');
+
+    const selfDeactivate = await request(app)
+      .patch(`/api/auth/users/${adminUser._id}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isActive: false });
+    expect(selfDeactivate.status).toBe(400);
+
+    const selfDemote = await request(app)
+      .patch(`/api/auth/users/${adminUser._id}/role`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ role: 'viewer' });
+    expect(selfDemote.status).toBe(400);
+
+    const roleRes = await request(app)
+      .patch(`/api/auth/users/${targetUser._id}/role`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ role: 'qa_lead' });
+    expect(roleRes.status).toBe(200);
+    expect(roleRes.body.user.role).toBe('qa_lead');
+
+    const deniedSettings = await request(app)
+      .put('/api/settings/system')
+      .set('Authorization', `Bearer ${viewerToken}`)
+      .send({
+        name: 'Unauthorized Edit',
+        location: 'Pune',
+        plants: [{ code: 'P1', name: 'Unit 1', focus: 'CNC', status: 'active' }],
+      });
+    expect(deniedSettings.status).toBe(403);
+
+    const statusRes = await request(app)
+      .patch(`/api/auth/users/${targetUser._id}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isActive: false });
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.user.isActive).toBe(false);
+
+    const updateSettings = await request(app)
+      .put('/api/settings/system')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Nexora Industrial Works Ltd.',
+        location: 'Chakan MIDC Phase II, Pune 410501',
+        plants: [
+          { code: 'PUNE-CHK-01', name: 'Chakan Precision Unit 1', focus: 'CNC & Valves', status: 'active' },
+          { code: 'PUNE-BHS-01', name: 'Bhosari Fabrication Unit 2', focus: 'Manifolds', status: 'maintenance' },
+        ],
+      });
+    expect(updateSettings.status).toBe(200);
+    expect(updateSettings.body.company.name).toBe('Nexora Industrial Works Ltd.');
+
+    const getSettings = await request(app)
+      .get('/api/settings/system')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(getSettings.status).toBe(200);
+    expect(getSettings.body.company.plants[1].status).toBe('maintenance');
+  });
 });

@@ -28,6 +28,7 @@ export function ErpDataProvider({ children }) {
     expenses: [],
     employees: [],
     leaves: [],
+    users: [],
     systemSettings: null,
   });
 
@@ -35,7 +36,7 @@ export function ErpDataProvider({ children }) {
     if (!isAuthenticated || mode !== 'api' || !token) return;
     setApiState((s) => ({ ...s, loading: true, error: null }));
     try {
-      const [dashboard, inv, vnd, po, wo, bom, insp, capa, cus, ld, so, dsp, fin, emp, lv, sys] =
+      const [dashboard, inv, vnd, po, wo, bom, insp, capa, cus, ld, so, dsp, fin, emp, lv, sys, usrRes] =
         await Promise.all([
           apiRequest('/dashboard/summary', { token }),
           apiRequest('/inventory', { token }),
@@ -53,6 +54,7 @@ export function ErpDataProvider({ children }) {
           apiRequest('/hr/employees', { token }),
           apiRequest('/hr/leaves', { token }),
           apiRequest('/settings/system', { token }),
+          user?.role === 'admin' ? apiRequest('/auth/users', { token }).catch(() => ({ users: [] })) : Promise.resolve({ users: [] }),
         ]);
 
       setApiState({
@@ -77,12 +79,13 @@ export function ErpDataProvider({ children }) {
         employees: emp.employees,
         simulatedPayroll: emp.simulatedPayroll,
         leaves: lv.leaves,
+        users: usrRes.users || [],
         systemSettings: sys,
       });
     } catch (err) {
       setApiState((s) => ({ ...s, loading: false, error: err.message }));
     }
-  }, [isAuthenticated, mode, token]);
+  }, [isAuthenticated, mode, token, user?.role]);
 
   useEffect(() => {
     if (isAuthenticated && mode === 'api') {
@@ -214,6 +217,22 @@ export function ErpDataProvider({ children }) {
     decideLeave: (id, status) =>
       runMutation(() => apiRequest(`/hr/leaves/${id}/decision`, { method: 'PATCH', body: { status }, token }), (p) =>
         simMutators.decideLeave(p, id, status, user?.name),
+      ),
+    registerUser: (payload) =>
+      runMutation(() => apiRequest('/auth/register', { method: 'POST', body: payload, token }), (p) =>
+        simMutators.registerUser(p, payload),
+      ),
+    toggleUserStatus: (userId, isActive) =>
+      runMutation(() => apiRequest(`/auth/users/${userId}/status`, { method: 'PATCH', body: { isActive }, token }), (p) =>
+        simMutators.toggleUserStatus(p, userId, isActive),
+      ),
+    updateUserRole: (userId, role) =>
+      runMutation(() => apiRequest(`/auth/users/${userId}/role`, { method: 'PATCH', body: { role }, token }), (p) =>
+        simMutators.updateUserRole(p, userId, role),
+      ),
+    updateSystemSettings: (payload) =>
+      runMutation(() => apiRequest('/settings/system', { method: 'PUT', body: payload, token }), (p) =>
+        simMutators.updateSystemSettings(p, payload),
       ),
     getInventoryMovements: async (itemId) => {
       if (mode === 'api') {

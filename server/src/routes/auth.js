@@ -24,6 +24,14 @@ const registerSchema = z.object({
   unit: z.string().trim().min(2).max(80).default('Chakan Precision Unit 1, Pune'),
 });
 
+const statusUpdateSchema = z.object({
+  isActive: z.boolean(),
+});
+
+const roleUpdateSchema = z.object({
+  role: z.enum(ROLES),
+});
+
 export function createAuthRouter(cfg = config) {
   const router = Router();
 
@@ -112,6 +120,54 @@ export function createAuthRouter(cfg = config) {
       await user.setPassword(req.body.password);
       await user.save();
       res.status(201).json({ user: user.toJSON() });
+    }),
+  );
+
+  router.get(
+    '/users',
+    requireAuth,
+    requireRole('admin'),
+    asyncHandler(async (_req, res) => {
+      const users = await User.find({}).sort({ createdAt: -1 });
+      res.json({ users: users.map((u) => u.toJSON()) });
+    }),
+  );
+
+  router.patch(
+    '/users/:id/status',
+    requireAuth,
+    requireRole('admin'),
+    validate({ body: statusUpdateSchema }),
+    asyncHandler(async (req, res) => {
+      const user = await User.findById(req.params.id);
+      if (!user) {
+        throw new ApiError(404, 'USER_NOT_FOUND', 'User not found');
+      }
+      if (String(req.user._id) === String(user._id) && !req.body.isActive) {
+        throw new ApiError(400, 'CANNOT_DEACTIVATE_SELF', 'Signed-in admin cannot deactivate their own account');
+      }
+      user.isActive = req.body.isActive;
+      await user.save();
+      res.json({ user: user.toJSON() });
+    }),
+  );
+
+  router.patch(
+    '/users/:id/role',
+    requireAuth,
+    requireRole('admin'),
+    validate({ body: roleUpdateSchema }),
+    asyncHandler(async (req, res) => {
+      const user = await User.findById(req.params.id);
+      if (!user) {
+        throw new ApiError(404, 'USER_NOT_FOUND', 'User not found');
+      }
+      if (String(req.user._id) === String(user._id) && req.body.role !== 'admin') {
+        throw new ApiError(400, 'CANNOT_DEMOTE_SELF', 'Signed-in admin cannot change their own role');
+      }
+      user.role = req.body.role;
+      await user.save();
+      res.json({ user: user.toJSON() });
     }),
   );
 

@@ -133,8 +133,9 @@ export function buildSimulatedView(simDb) {
       netDisbursal: Math.round(grossPayroll * 0.88),
     },
     leaves: simDb.leaves,
+    users: simDb.users || [],
     systemSettings: {
-      company: {
+      company: simDb.company || {
         name: 'Nexora Industrial Works',
         location: 'Bhosari MIDC & Chakan Industrial Area, Pune, Maharashtra 411026',
         currency: 'INR',
@@ -430,5 +431,48 @@ export const simMutators = {
   decideLeave: (prev, id, status, userName) => ({
     ...prev,
     leaves: prev.leaves.map((l) => (l._id === id ? { ...l, status, reviewedBy: userName || 'Manager' } : l)),
+  }),
+
+  registerUser: (prev, payload) => {
+    const email = String(payload.email || '').trim().toLowerCase();
+    if ((prev.users || []).some((u) => u.email.toLowerCase() === email)) {
+      throw new Error('An account with this email already exists');
+    }
+    return {
+      ...prev,
+      users: [
+        {
+          _id: `usr-${Date.now()}`,
+          name: payload.name.trim(),
+          email,
+          role: payload.role || 'viewer',
+          department: payload.department?.trim() || 'Operations',
+          unit: payload.unit?.trim() || 'Chakan Precision Unit 1, Pune',
+          isActive: true,
+        },
+        ...(prev.users || []),
+      ],
+    };
+  },
+
+  toggleUserStatus: (prev, userId, isActive) => ({
+    ...prev,
+    users: (prev.users || []).map((u) => (u._id === userId ? { ...u, isActive } : u)),
+  }),
+
+  updateUserRole: (prev, userId, role) => ({
+    ...prev,
+    users: (prev.users || []).map((u) => (u._id === userId ? { ...u, role } : u)),
+  }),
+
+  updateSystemSettings: (prev, payload) => ({
+    ...prev,
+    company: {
+      ...(prev.company || {}),
+      name: payload.name.trim(),
+      location: payload.location.trim(),
+      currency: 'INR',
+      plants: payload.plants,
+    },
   }),
 };

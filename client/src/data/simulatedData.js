@@ -312,5 +312,15 @@ export function createInitialSimulatedDataset() {
       { _id: 'lv-1', requestNo: 'LV-201', employeeName: 'Omkar Jadhav', department: 'Assembly', leaveType: 'Sick', fromDate: offsetDate(-1), toDate: offsetDate(1), reason: 'Seasonal fever recovery', status: 'approved', reviewedBy: 'Nikhil Sawant' },
       { _id: 'lv-2', requestNo: 'LV-202', employeeName: 'Milind Shinde', department: 'Maintenance', leaveType: 'Casual', fromDate: offsetDate(3), toDate: offsetDate(4), reason: 'Family function in Satara', status: 'pending', reviewedBy: '' },
     ],
+    users: SIMULATED_PERSONAS.map((p) => ({ ...p, isActive: true })),
+    company: {
+      name: 'Nexora Industrial Works',
+      location: 'Bhosari MIDC & Chakan Industrial Area, Pune, Maharashtra 411026',
+      currency: 'INR',
+      plants: [
+        { code: 'PUNE-CHK-01', name: 'Chakan Precision Unit 1', focus: 'CNC Machining & Servo Valves', status: 'active' },
+        { code: 'PUNE-BHS-01', name: 'Bhosari Fabrication Unit 2', focus: 'Actuators & Hydraulic Manifolds', status: 'active' },
+      ],
+    },
   };
 }

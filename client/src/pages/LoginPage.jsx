@@ -29,7 +29,13 @@ export default function LoginPage() {
       await loginWithCredentials(email, password);
       navigate('/');
     } catch (err) {
-      setError(err.message || 'Sign in failed');
+      if (!health && err instanceof TypeError) {
+        setError(
+          'Backend API is offline. Use Safe Demo Login → Launch Preview below to evaluate in Simulated Offline Preview, or start the Express server locally.',
+        );
+      } else {
+        setError(err.message || 'Sign in failed');
+      }
     } finally {
       setBusy(false);
     }
