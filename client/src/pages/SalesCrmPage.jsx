@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, FileText, Trash2, ArrowRight, Briefcase, Users, TrendingUp } from 'lucide-react';
+import { Plus, FileText, Trash2, ArrowRight, Briefcase, Users, TrendingUp, Pencil } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -32,6 +32,9 @@ export default function SalesCrmPage() {
     segment: 'Industrial',
     creditLimit: 2500000,
   });
+
+  const [editCust, setEditCust] = useState(null);
+  const [editCustForm, setEditCustForm] = useState({});
 
   const [soOpen, setSoOpen] = useState(false);
   const [soForm, setSoForm] = useState(() => ({
@@ -158,7 +161,33 @@ export default function SalesCrmPage() {
             { key: 'lines', label: 'Items', render: (r) => r.lines.map((l) => `${l.productName} × ${l.qty}`).join(', ') },
             { key: 'totalValue', label: 'Order Value', render: (r) => <span className="tabular-nums">{formatInr(r.totalValue)}</span> },
             { key: 'deliveryDate', label: 'Delivery Due', render: (r) => formatDate(r.deliveryDate) },
-            { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'status',
+              label: 'Status',
+              render: (r) =>
+                canSales ? (
+                  <select
+                    aria-label={`Status for ${r.soNumber}`}
+                    value={r.status}
+                    onChange={async (e) => {
+                      try {
+                        await actions.updateSalesOrderStatus(r._id, e.target.value);
+                        toast(`Updated ${r.soNumber} to ${e.target.value}`, 'success');
+                      } catch (err) {
+                        toast(err.message, 'error');
+                      }
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                  >
+                    <option value="quotation">quotation</option>
+                    <option value="confirmed">confirmed</option>
+                    <option value="in-production">in-production</option>
+                    <option value="dispatched">dispatched</option>
+                  </select>
+                ) : (
+                  <StatusBadge status={r.status} />
+                ),
+            },
             {
               key: 'action',
               label: 'Invoice',
@@ -198,6 +227,32 @@ export default function SalesCrmPage() {
               { key: 'ltv', label: 'LTV', render: (r) => formatInr(r.ltv) },
               { key: 'outstandingBalance', label: 'Open Balance', render: (r) => formatInr(r.outstandingBalance) },
               { key: 'health', label: 'Health', render: (r) => <StatusBadge status={r.health} /> },
+              {
+                key: 'action',
+                label: 'Edit',
+                render: (r) =>
+                  canCrmManage ? (
+                    <Button
+                      variant="secondary"
+                      className="px-2 py-1 text-xs"
+                      aria-label={`Edit ${r.name}`}
+                      onClick={() => {
+                        setEditCust(r);
+                        setEditCustForm({
+                          name: r.name,
+                          city: r.city,
+                          segment: r.segment,
+                          creditLimit: r.creditLimit,
+                          health: r.health,
+                        });
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-slate-500">—</span>
+                  ),
+              },
             ]}
           />
         </Panel>
@@ -260,6 +315,57 @@ export default function SalesCrmPage() {
           />
         </Panel>
       </div>
+
+      <Modal open={Boolean(editCust)} title={`Edit Customer — ${editCust?.code || ''}`} onClose={() => setEditCust(null)}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await actions.updateCustomer(editCust._id, {
+                ...editCustForm,
+                creditLimit: Number(editCustForm.creditLimit),
+              });
+              toast(`Updated customer ${editCustForm.name}`, 'success');
+              setEditCust(null);
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+          }}
+          className="space-y-3"
+        >
+          <Field label="Company Name">
+            <input required value={editCustForm.name || ''} onChange={(e) => setEditCustForm({ ...editCustForm, name: e.target.value })} className={inputClass} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="City">
+              <input required value={editCustForm.city || ''} onChange={(e) => setEditCustForm({ ...editCustForm, city: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Segment">
+              <select value={editCustForm.segment || 'Industrial'} onChange={(e) => setEditCustForm({ ...editCustForm, segment: e.target.value })} className={inputClass}>
+                <option value="OEM">OEM</option>
+                <option value="Industrial">Industrial</option>
+                <option value="Distributor">Distributor</option>
+              </select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Credit Limit (INR)">
+              <input type="number" min="0" required value={editCustForm.creditLimit ?? 0} onChange={(e) => setEditCustForm({ ...editCustForm, creditLimit: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Health">
+              <select value={editCustForm.health || 'strong'} onChange={(e) => setEditCustForm({ ...editCustForm, health: e.target.value })} className={inputClass}>
+                <option value="strong">strong</option>
+                <option value="watch">watch</option>
+                <option value="new">new</option>
+              </select>
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setEditCust(null)}>Cancel</Button>
+            <Button type="submit">Save Customer</Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal open={soOpen} title="Create Sales Order" onClose={() => setSoOpen(false)}>
         <form onSubmit={handleCreateSo} className="space-y-3">

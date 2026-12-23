@@ -1,7 +1,7 @@
 # Dependency License Inventory
 
 Generated from `server/package-lock.json` and `client/package-lock.json`.
-Root project packages (`nexora-erp-server`, `nexora-erp-client`) remain `private: true` with no distribution license selected pending owner approval.
+Root project (`Nexora Manufacturing ERP`) is governed by the proprietary commercial software license in `LICENSE.txt`. All third-party open-source dependencies listed below remain governed exclusively by their own respective licenses; `LICENSE.txt` does not override or restrict those licenses.
 
 ## SERVER Direct Dependencies
 
@@ -58,7 +58,7 @@ Root project packages (`nexora-erp-server`, `nexora-erp-client`) remain `private
 | devDependencies | `eslint-plugin-react` | `^7.37.5` | `7.37.5` | `MIT` |
 | devDependencies | `eslint-plugin-react-hooks` | `^7.1.1` | `7.1.1` | `MIT` |
 | devDependencies | `globals` | `^17.15.0` | `17.15.0` | `MIT` |
-| devDependencies | `jsdom` | `^25.0.1` | `25.0.1` | `MIT` |
+| devDependencies | `jsdom` | `^27.4.0` | `27.4.0` | `MIT` |
 | devDependencies | `postcss` | `^8.4.49` | `8.5.35` | `MIT` |
 | devDependencies | `tailwindcss` | `^3.4.15` | `3.4.19` | `MIT` |
 | devDependencies | `vite` | `^8.4.4` | `8.4.4` | `MIT` |
@@ -68,13 +68,15 @@ Root project packages (`nexora-erp-server`, `nexora-erp-client`) remain `private
 
 | License | Package Count |
 | --- | ---: |
-| `MIT` | 394 |
-| `ISC` | 28 |
+| `MIT` | 390 |
+| `ISC` | 27 |
 | `Apache-2.0` | 20 |
 | `MPL-2.0` | 12 |
 | `BSD-2-Clause` | 8 |
 | `BSD-3-Clause` | 5 |
-| `MIT-0` | 1 |
+| `BlueOak-1.0.0` | 3 |
+| `MIT-0` | 2 |
 | `Python-2.0` | 1 |
 | `CC-BY-4.0` | 1 |
+| `CC0-1.0` | 1 |
 | `MIT AND ISC` | 1 |

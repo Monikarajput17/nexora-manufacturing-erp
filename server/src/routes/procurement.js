@@ -7,6 +7,7 @@ import StockMovement from '../models/StockMovement.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
+import { generateDocCode } from '../utils/codeGen.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -19,6 +20,12 @@ const createVendorSchema = z.object({
   rating: z.coerce.number().min(1).max(5).default(4.2),
   onTimeRate: z.coerce.number().min(0).max(100).default(90),
   status: z.enum(['preferred', 'active', 'watch']).default('active'),
+});
+
+const updateVendorSchema = createVendorSchema.omit({ code: true }).partial();
+
+const poStatusSchema = z.object({
+  status: z.enum(['draft', 'pending', 'approved', 'in-transit', 'cancelled']),
 });
 
 const createPoSchema = z.object({
@@ -50,6 +57,20 @@ router.post(
   asyncHandler(async (req, res) => {
     const vendor = await Vendor.create(req.body);
     res.status(201).json({ vendor });
+  }),
+);
+
+router.patch(
+  '/vendors/:id',
+  requireRole('admin', 'inventory_manager', 'plant_manager'),
+  validate({ body: updateVendorSchema }),
+  asyncHandler(async (req, res) => {
+    const vendor = await Vendor.findByIdAndUpdate(req.params.id, req.body, {
+      returnDocument: 'after',
+      runValidators: true,
+    });
+    if (!vendor) throw new ApiError(404, 'VENDOR_NOT_FOUND', 'Vendor does not exist');
+    res.json({ vendor });
   }),
 );
 
@@ -88,7 +109,7 @@ router.post(
     });
 
     const totalValue = resolvedLines.reduce((sum, l) => sum + l.qty * l.rate, 0);
-    const poNumber = `PO-${Math.floor(4200 + Math.random() * 5700)}`;
+    const poNumber = generateDocCode('PO', 4);
 
     const order = await PurchaseOrder.create({
       poNumber,
@@ -105,6 +126,22 @@ router.post(
   }),
 );
 
+router.patch(
+  '/orders/:id/status',
+  requireRole('admin', 'inventory_manager', 'plant_manager'),
+  validate({ body: poStatusSchema }),
+  asyncHandler(async (req, res) => {
+    const po = await PurchaseOrder.findById(req.params.id);
+    if (!po) throw new ApiError(404, 'PO_NOT_FOUND', 'Purchase order not found');
+    if (po.grnPosted || po.status === 'received') {
+      throw new ApiError(400, 'PO_ALREADY_RECEIVED', 'Cannot change status after GRN is posted');
+    }
+    po.status = req.body.status;
+    await po.save();
+    res.json({ order: po });
+  }),
+);
+
 router.post(
   '/orders/:id/grn',
   requireRole('admin', 'inventory_manager', 'plant_manager'),
@@ -114,23 +151,32 @@ router.post(
     if (po.grnPosted) {
       throw new ApiError(409, 'GRN_ALREADY_POSTED', `GRN already posted for ${po.poNumber}`);
     }
+    if (po.status === 'cancelled') {
+      throw new ApiError(400, 'PO_CANCELLED', `Cannot post GRN for cancelled PO ${po.poNumber}`);
+    }
 
+    const resolved = [];
     for (const line of po.lines) {
       const inv = await InventoryItem.findById(line.item);
-      if (inv) {
-        inv.qty = Number((inv.qty + line.qty).toFixed(3));
-        await inv.save();
-        await StockMovement.create({
-          item: inv._id,
-          itemSku: inv.sku,
-          itemName: inv.name,
-          refCode: `GRN-${po.poNumber}`,
-          movementType: 'IN',
-          qtyDelta: line.qty,
-          note: `Goods receipt posted from ${po.poNumber}`,
-          actorName: req.user.name,
-        });
+      if (!inv) {
+        throw new ApiError(400, 'ITEM_MISSING', `Inventory item ${line.sku} referenced by ${po.poNumber} no longer exists`);
       }
+      resolved.push({ line, inv });
+    }
+
+    for (const { line, inv } of resolved) {
+      inv.qty = Number((inv.qty + line.qty).toFixed(3));
+      await inv.save();
+      await StockMovement.create({
+        item: inv._id,
+        itemSku: inv.sku,
+        itemName: inv.name,
+        refCode: `GRN-${po.poNumber}`,
+        movementType: 'IN',
+        qtyDelta: line.qty,
+        note: `Goods receipt posted from ${po.poNumber}`,
+        actorName: req.user.name,
+      });
     }
 
     po.status = 'received';

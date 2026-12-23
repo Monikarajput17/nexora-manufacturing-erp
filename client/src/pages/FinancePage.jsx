@@ -50,9 +50,9 @@ export default function FinancePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Synthetic Ledger & Tax Snapshot"
+        eyebrow="Internal Ledger & Illustrative Tax Summary"
         title="Finance & Accounting"
-        subtitle="Receivables, supplier payables, operating expenses, and simulated GST GSTR-3B summary."
+        subtitle="Internal receivables, supplier PO payables, expense vouchers, and simulated GST snapshot. No external banking or GST portal API is connected."
         actions={
           canExpense && (
             <Button onClick={() => setOpen(true)}>
@@ -62,6 +62,12 @@ export default function FinancePage() {
           )
         }
       />
+
+      {fin.bankIntegration && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <strong>Manual Internal Ledger Only:</strong> {fin.bankIntegration.note}
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <MetricCard label="Open Receivables" value={formatInr(fin.totals.totalReceivable)} hint={`${fin.totals.overdueCount} overdue invoice(s)`} tone="teal" icon={IndianRupee} />
@@ -99,7 +105,34 @@ export default function FinancePage() {
               { key: 'customerName', label: 'Customer' },
               { key: 'totalAmount', label: 'Total (incl. GST)', render: (r) => formatInr(r.totalAmount) },
               { key: 'dueDate', label: 'Due', render: (r) => formatDate(r.dueDate) },
-              { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+              {
+                key: 'status',
+                label: 'Status',
+                render: (r) =>
+                  canFinance ? (
+                    <select
+                      aria-label={`Invoice status for ${r.invoiceNumber}`}
+                      value={r.status}
+                      onChange={async (e) => {
+                        try {
+                          await actions.updateInvoiceStatus(r._id, e.target.value);
+                          toast(`Updated ${r.invoiceNumber} to ${e.target.value}`, 'success');
+                        } catch (err) {
+                          toast(err.message, 'error');
+                        }
+                      }}
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                    >
+                      <option value="draft">draft</option>
+                      <option value="sent">sent</option>
+                      <option value="partial">partial</option>
+                      <option value="paid">paid</option>
+                      <option value="overdue">overdue</option>
+                    </select>
+                  ) : (
+                    <StatusBadge status={r.status} />
+                  ),
+              },
               {
                 key: 'action',
                 label: 'Settle',

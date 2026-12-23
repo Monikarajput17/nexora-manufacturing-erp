@@ -5,6 +5,7 @@ import LeaveRequest from '../models/LeaveRequest.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
+import { generateDocCode } from '../utils/codeGen.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -15,6 +16,16 @@ const createEmployeeSchema = z.object({
   designation: z.string().trim().min(2).max(80),
   shift: z.enum(['Shift A', 'Shift B', 'General']).default('General'),
   monthlyCtc: z.coerce.number().min(10000).max(500000),
+});
+
+const updateEmployeeSchema = z.object({
+  fullName: z.string().trim().min(2).max(100).optional(),
+  department: z.string().trim().min(2).max(60).optional(),
+  designation: z.string().trim().min(2).max(80).optional(),
+  shift: z.enum(['Shift A', 'Shift B', 'General']).optional(),
+  attendanceStatus: z.enum(['present', 'leave', 'absent']).optional(),
+  attendancePct: z.coerce.number().min(0).max(100).optional(),
+  monthlyCtc: z.coerce.number().min(10000).max(500000).optional(),
 });
 
 const createLeaveSchema = z.object({
@@ -34,11 +45,12 @@ router.get(
       employees,
       simulatedPayroll: {
         simulated: true,
-        label: 'Simulated Monthly Payroll Summary',
+        label: 'Estimated Monthly CTC Summary (Flat 12% Deduction Estimate — Not Statutory Payroll Processing)',
         headcount: employees.length,
         grossMonthlyPayroll,
         estimatedDeductions: Math.round(grossMonthlyPayroll * 0.12),
         netDisbursal: Math.round(grossMonthlyPayroll * 0.88),
+        note: 'No PF/ESI/PT/TDS filing, biometric sync, or bank salary disbursement integration.',
       },
     });
   }),
@@ -51,9 +63,23 @@ router.post(
   asyncHandler(async (req, res) => {
     const employee = await Employee.create({
       ...req.body,
-      empCode: `NX-E${Math.floor(200 + Math.random() * 790)}`,
+      empCode: generateDocCode('NX-E', 3),
     });
     res.status(201).json({ employee });
+  }),
+);
+
+router.patch(
+  '/employees/:id',
+  requireRole('admin', 'hr_manager', 'plant_manager'),
+  validate({ body: updateEmployeeSchema }),
+  asyncHandler(async (req, res) => {
+    const employee = await Employee.findByIdAndUpdate(req.params.id, req.body, {
+      returnDocument: 'after',
+      runValidators: true,
+    });
+    if (!employee) throw new ApiError(404, 'EMPLOYEE_NOT_FOUND', 'Employee not found');
+    res.json({ employee });
   }),
 );
 
@@ -76,7 +102,7 @@ router.post(
     if (!employee) throw new ApiError(404, 'EMPLOYEE_NOT_FOUND', 'Employee not found');
 
     const leave = await LeaveRequest.create({
-      requestNo: `LV-${Math.floor(210 + Math.random() * 780)}`,
+      requestNo: generateDocCode('LV', 3),
       employee: employee._id,
       employeeName: employee.fullName,
       department: employee.department,

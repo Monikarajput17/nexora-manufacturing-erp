@@ -1,0 +1,58 @@
+NEXORA MANUFACTURING ERP — PROPRIETARY COMMERCIAL SOFTWARE LICENSE
+
+Copyright (c) 2026 Monikarajput17. All rights reserved.
+
+1. OWNERSHIP & COPYRIGHT
+Nexora Manufacturing ERP (the "Software"), including its original source code,
+architecture, user interface designs, graphics, documentation, and configuration
+files (excluding third-party open-source dependencies listed in DEPENDENCY_LICENSES.md),
+is the proprietary intellectual property of the original author, Monikarajput17
+("Licensor"). Nothing in this license transfers ownership or copyright to you.
+
+2. GRANT OF LICENSE
+Subject to your purchase of a valid license through Codester and compliance with
+the applicable Codester license terms (Regular or Extended License), Licensor
+grants you a non-exclusive, non-transferable, revocable license to:
+  (a) Install, configure, and run the Software for your authorized use under the
+      license tier purchased on Codester.
+  (b) Modify the Software's source code solely for your own permitted deployment
+      under the purchased license tier.
+  (c) Maintain reasonable private backups for disaster-recovery purposes.
+
+3. RESTRICTIONS
+Except as expressly permitted by the applicable Codester license terms or prior
+written permission from the Licensor, you may NOT:
+  (a) Redistribute, publish, share, upload to public repositories, or make the
+      Software's source code available to third parties.
+  (b) Resell, rent, lease, lend, or sublicense the Software or any modified
+      version of it as a standalone product, template, starter kit, or competing
+      source-code package.
+  (c) Claim ownership, authorship, or copyright over the Software or remove any
+      copyright, attribution, or license notices.
+  (d) Use the Software in a manner that misrepresents simulated or unimplemented
+      integrations as certified live systems.
+
+4. THIRD-PARTY OPEN-SOURCE SOFTWARE
+This Software relies on third-party open-source packages (such as React, Vite,
+Express, Mongoose, Tailwind CSS, and others) that are NOT governed by this
+proprietary license. Each third-party package remains subject to its own
+respective license, as documented in DEPENDENCY_LICENSES.md. Nothing in this
+license restricts or overrides any rights granted under those third-party
+open-source licenses.
+
+5. SCOPE & NO WARRANTY
+Certain integrations (banking/payment APIs, statutory payroll filing, biometric
+attendance hardware, GSTN/e-Way Bill portal filing, and live PLC/IoT telemetry)
+are either simulated with synthetic data or not implemented, as disclosed in
+README.md and BUYER_DEMO_PACK/LIMITATIONS_AND_SIMULATIONS.md.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE
+USE OR INABILITY TO USE THE SOFTWARE.
+
+6. TERMINATION
+This license terminates automatically if you fail to comply with its terms. Upon
+termination, you must cease using and destroy all copies of the Software in your
+possession.

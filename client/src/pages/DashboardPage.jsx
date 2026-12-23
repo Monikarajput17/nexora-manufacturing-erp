@@ -151,7 +151,7 @@ export default function DashboardPage() {
 
       <Panel
         title="Pune Plant Line Telemetry"
-        subtitle="Real-time style OEE & temperature display"
+        subtitle="Static synthetic OEE & temperature display (no live PLC, MQTT, or OPC-UA hardware integration)"
         action={<SimulatedTag label="Simulated Shop-Floor Telemetry" />}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

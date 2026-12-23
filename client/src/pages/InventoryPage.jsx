@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, ArrowUpDown, History, Boxes, AlertTriangle, Warehouse } from 'lucide-react';
+import { Plus, ArrowUpDown, History, Boxes, AlertTriangle, Warehouse, Pencil } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -48,6 +48,8 @@ export default function InventoryPage() {
     refCode: 'ADJ-MANUAL',
     note: 'Cycle verification',
   });
+  const [editItem, setEditItem] = useState(null);
+  const [editForm, setEditForm] = useState({});
   const [historyState, setHistoryState] = useState({ open: false, item: null, rows: [] });
 
   const openMovements = async (item) => {
@@ -104,6 +106,21 @@ export default function InventoryPage() {
       });
       toast(`Updated stock for ${adjustItem.sku}`, 'success');
       setAdjustItem(null);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    try {
+      await actions.updateInventoryItem(editItem._id, {
+        ...editForm,
+        reorderLevel: Number(editForm.reorderLevel),
+        unitCost: Number(editForm.unitCost),
+      });
+      toast(`Updated metadata for ${editItem.sku}`, 'success');
+      setEditItem(null);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -224,17 +241,39 @@ export default function InventoryPage() {
                     Ledger
                   </Button>
                   {canWrite && (
-                    <Button
-                      variant="secondary"
-                      className="px-2.5 py-1 text-xs"
-                      onClick={() => {
-                        setAdjustItem(r);
-                        setAdjForm({ movementType: 'IN', qty: 25, refCode: 'ADJ-PUNE', note: 'Stock adjustment' });
-                      }}
-                    >
-                      <ArrowUpDown className="h-3.5 w-3.5" />
-                      Adjust
-                    </Button>
+                    <>
+                      <Button
+                        variant="secondary"
+                        className="px-2.5 py-1 text-xs"
+                        aria-label={`Edit ${r.sku}`}
+                        onClick={() => {
+                          setEditItem(r);
+                          setEditForm({
+                            name: r.name,
+                            category: r.category,
+                            itemType: r.itemType,
+                            unit: r.unit,
+                            reorderLevel: r.reorderLevel,
+                            unitCost: r.unitCost,
+                            warehouseCode: r.warehouseCode,
+                            locationBin: r.locationBin || 'A-01',
+                          });
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        className="px-2.5 py-1 text-xs"
+                        onClick={() => {
+                          setAdjustItem(r);
+                          setAdjForm({ movementType: 'IN', qty: 25, refCode: 'ADJ-PUNE', note: 'Stock adjustment' });
+                        }}
+                      >
+                        <ArrowUpDown className="h-3.5 w-3.5" />
+                        Adjust
+                      </Button>
+                    </>
                   )}
                 </div>
               ),
@@ -291,6 +330,59 @@ export default function InventoryPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button type="submit">Create SKU</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editItem)}
+        title={`Edit Inventory Item — ${editItem?.sku || ''}`}
+        onClose={() => setEditItem(null)}
+      >
+        <form onSubmit={handleEdit} className="space-y-3">
+          <Field label="Item Name">
+            <input required value={editForm.name || ''} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className={inputClass} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Category">
+              <input required value={editForm.category || ''} onChange={(e) => setEditForm({ ...editForm, category: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Item Type">
+              <select value={editForm.itemType || 'raw'} onChange={(e) => setEditForm({ ...editForm, itemType: e.target.value })} className={inputClass}>
+                <option value="raw">Raw</option>
+                <option value="component">Component</option>
+                <option value="consumable">Consumable</option>
+                <option value="finished">Finished</option>
+              </select>
+            </Field>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Warehouse">
+              <select value={editForm.warehouseCode || 'WH-CHK-01'} onChange={(e) => setEditForm({ ...editForm, warehouseCode: e.target.value })} className={inputClass}>
+                <option value="WH-CHK-01">WH-CHK-01</option>
+                <option value="WH-BHS-01">WH-BHS-01</option>
+                <option value="WH-FG-01">WH-FG-01</option>
+                <option value="WH-QA-01">WH-QA-01</option>
+              </select>
+            </Field>
+            <Field label="Location Bin">
+              <input value={editForm.locationBin || ''} onChange={(e) => setEditForm({ ...editForm, locationBin: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Unit">
+              <input required value={editForm.unit || ''} onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })} className={inputClass} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Reorder Level">
+              <input type="number" min="0" required value={editForm.reorderLevel ?? 0} onChange={(e) => setEditForm({ ...editForm, reorderLevel: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Unit Cost (INR)">
+              <input type="number" min="0" required value={editForm.unitCost ?? 0} onChange={(e) => setEditForm({ ...editForm, unitCost: e.target.value })} className={inputClass} />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setEditItem(null)}>Cancel</Button>
+            <Button type="submit">Save Changes</Button>
           </div>
         </form>
       </Modal>

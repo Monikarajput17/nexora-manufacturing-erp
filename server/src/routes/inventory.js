@@ -28,6 +28,17 @@ const createItemSchema = z.object({
   locationBin: z.string().trim().max(30).default('A-01'),
 });
 
+const updateItemSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  category: z.string().trim().min(2).max(60).optional(),
+  itemType: z.enum(['raw', 'component', 'finished', 'consumable']).optional(),
+  unit: z.string().trim().min(1).max(20).optional(),
+  reorderLevel: z.coerce.number().min(0).optional(),
+  unitCost: z.coerce.number().min(0).optional(),
+  warehouseCode: z.enum(['WH-CHK-01', 'WH-BHS-01', 'WH-FG-01', 'WH-QA-01']).optional(),
+  locationBin: z.string().trim().max(30).optional(),
+});
+
 const adjustStockSchema = z.object({
   movementType: z.enum(['IN', 'OUT', 'ADJ']),
   qty: z.coerce.number().refine((v) => v !== 0, 'Adjustment quantity cannot be zero'),
@@ -60,17 +71,35 @@ router.post(
       ...req.body,
       sku: req.body.sku.toUpperCase(),
     });
-    await StockMovement.create({
-      item: item._id,
-      itemSku: item.sku,
-      itemName: item.name,
-      refCode: 'INIT-ENTRY',
-      movementType: 'IN',
-      qtyDelta: item.qty,
-      note: 'Initial item registration',
-      actorName: req.user.name,
-    });
+    if (item.qty > 0) {
+      await StockMovement.create({
+        item: item._id,
+        itemSku: item.sku,
+        itemName: item.name,
+        refCode: 'INIT-ENTRY',
+        movementType: 'IN',
+        qtyDelta: item.qty,
+        note: 'Initial item registration',
+        actorName: req.user.name,
+      });
+    }
     res.status(201).json({ item });
+  }),
+);
+
+router.patch(
+  '/:id',
+  requireRole('admin', 'inventory_manager', 'plant_manager'),
+  validate({ body: updateItemSchema }),
+  asyncHandler(async (req, res) => {
+    const item = await InventoryItem.findByIdAndUpdate(req.params.id, req.body, {
+      returnDocument: 'after',
+      runValidators: true,
+    });
+    if (!item) {
+      throw new ApiError(404, 'ITEM_NOT_FOUND', 'Inventory item not found');
+    }
+    res.json({ item });
   }),
 );
 

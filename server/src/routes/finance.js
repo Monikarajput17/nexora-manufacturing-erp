@@ -7,6 +7,7 @@ import Expense from '../models/Expense.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
+import { generateDocCode } from '../utils/codeGen.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -23,7 +24,7 @@ router.get(
   asyncHandler(async (_req, res) => {
     const [invoices, purchaseOrders, expenses] = await Promise.all([
       Invoice.find().sort({ issuedAt: -1 }),
-      PurchaseOrder.find({ status: { $ne: 'received' } }).sort({ eta: 1 }),
+      PurchaseOrder.find({ status: { $nin: ['received', 'cancelled'] } }).sort({ eta: 1 }),
       Expense.find().sort({ incurredAt: -1 }),
     ]);
 
@@ -52,9 +53,14 @@ router.get(
         status: p.status,
       })),
       expenses,
+      bankIntegration: {
+        connected: false,
+        mode: 'manual-internal-ledger',
+        note: 'No live banking or payment gateway API connected. Marking an invoice paid updates internal records only.',
+      },
       simulatedGst: {
         simulated: true,
-        label: 'Simulated GSTR-3B Snapshot (Synthetic Demo Data)',
+        label: 'Simulated GSTR-3B Snapshot (Illustrative Estimate Only — Not Portal Filing)',
         outputGst,
         inputCreditGst: simulatedInputGst,
         netPayable: Math.max(0, outputGst - simulatedInputGst),
@@ -72,13 +78,18 @@ router.patch(
     if (!existing) throw new ApiError(404, 'INVOICE_NOT_FOUND', 'Invoice not found');
 
     const wasPaid = existing.status === 'paid';
+    const nextPaid = req.body.status === 'paid';
     existing.status = req.body.status;
     await existing.save();
 
-    if (!wasPaid && req.body.status === 'paid') {
+    if (wasPaid !== nextPaid) {
       const cust = await Customer.findById(existing.customer);
       if (cust) {
-        cust.outstandingBalance = Math.max(0, cust.outstandingBalance - existing.totalAmount);
+        if (!wasPaid && nextPaid) {
+          cust.outstandingBalance = Math.max(0, cust.outstandingBalance - existing.totalAmount);
+        } else if (wasPaid && !nextPaid) {
+          cust.outstandingBalance += existing.totalAmount;
+        }
         await cust.save();
       }
     }
@@ -104,7 +115,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const expense = await Expense.create({
       ...req.body,
-      voucherNo: `EXP-${Math.floor(910 + Math.random() * 880)}`,
+      voucherNo: generateDocCode('EXP', 3),
       recordedBy: req.user.name,
     });
     res.status(201).json({ expense });

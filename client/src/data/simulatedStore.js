@@ -39,7 +39,7 @@ export function buildSimulatedView(simDb) {
       inventoryValuation: enrichedInventory.reduce((s, i) => s + i.totalValue, 0),
       lowStockCount: enrichedInventory.filter((i) => i.qty <= i.reorderLevel).length,
       activeWorkOrderCount: simDb.workOrders.filter((w) => w.status === 'active' || w.status === 'queued').length,
-      pendingPoCount: simDb.purchaseOrders.filter((p) => p.status !== 'received').length,
+      pendingPoCount: simDb.purchaseOrders.filter((p) => p.status !== 'received' && p.status !== 'cancelled').length,
       salesOrderValue: simDb.salesOrders.reduce((s, o) => s + o.totalValue, 0),
       receivablesOutstanding: simDb.invoices.filter((i) => i.status !== 'paid').reduce((s, i) => s + i.totalAmount, 0),
       avgFirstPassYield: Number(
@@ -73,13 +73,13 @@ export function buildSimulatedView(simDb) {
   const financeSummary = {
     totals: {
       totalReceivable: simDb.invoices.filter((i) => i.status !== 'paid').reduce((s, i) => s + i.totalAmount, 0),
-      totalPayable: simDb.purchaseOrders.filter((p) => p.status !== 'received').reduce((s, p) => s + p.totalValue, 0),
+      totalPayable: simDb.purchaseOrders.filter((p) => p.status !== 'received' && p.status !== 'cancelled').reduce((s, p) => s + p.totalValue, 0),
       totalExpenses: simDb.expenses.reduce((s, e) => s + e.amount, 0),
       overdueCount: simDb.invoices.filter((i) => i.status === 'overdue').length,
     },
     invoices: simDb.invoices,
     payables: simDb.purchaseOrders
-      .filter((p) => p.status !== 'received')
+      .filter((p) => p.status !== 'received' && p.status !== 'cancelled')
       .map((p) => ({
         _id: p._id,
         poNumber: p.poNumber,
@@ -89,9 +89,14 @@ export function buildSimulatedView(simDb) {
         status: p.status,
       })),
     expenses: simDb.expenses,
+    bankIntegration: {
+      connected: false,
+      mode: 'manual-internal-ledger',
+      note: 'No live banking or payment gateway API connected. Marking an invoice paid updates internal records only.',
+    },
     simulatedGst: {
       simulated: true,
-      label: 'Simulated GSTR-3B Snapshot (Synthetic Demo Data)',
+      label: 'Simulated GSTR-3B Snapshot (Illustrative Estimate Only — Not Portal Filing)',
       outputGst: simDb.invoices.reduce((s, i) => s + i.gstAmount, 0),
       inputCreditGst: Math.round(simDb.expenses.reduce((s, e) => s + e.amount, 0) * 0.14),
       netPayable: Math.max(
@@ -126,11 +131,12 @@ export function buildSimulatedView(simDb) {
     employees: simDb.employees,
     simulatedPayroll: {
       simulated: true,
-      label: 'Simulated Monthly Payroll Summary',
+      label: 'Estimated Monthly CTC Summary (Flat 12% Deduction Estimate — Not Statutory Payroll Processing)',
       headcount: simDb.employees.length,
       grossMonthlyPayroll: grossPayroll,
       estimatedDeductions: Math.round(grossPayroll * 0.12),
       netDisbursal: Math.round(grossPayroll * 0.88),
+      note: 'No PF/ESI/PT/TDS filing, biometric sync, or bank salary disbursement integration.',
     },
     leaves: simDb.leaves,
     users: simDb.users || [],
@@ -151,29 +157,104 @@ export function buildSimulatedView(simDb) {
         demoLoginEnabled: true,
       },
       simulatedConnectors: [
-        { id: 'conn-gst', name: 'GST Portal Sync', status: 'simulated', note: 'Synthetic tax summary only' },
-        { id: 'conn-eway', name: 'e-Way Bill Gateway', status: 'simulated', note: 'Generates SIM-EWB demo references' },
-        { id: 'conn-plc', name: 'Shop-Floor PLC Telemetry', status: 'simulated', note: 'Synthetic machine OEE metrics' },
+        { id: 'conn-gst', name: 'GST Portal Sync', status: 'simulated', note: 'Illustrative 18% GST summary only; no GSTN filing API' },
+        { id: 'conn-eway', name: 'e-Way Bill Gateway', status: 'simulated', note: 'Generates local SIM-EWB demo references only' },
+        { id: 'conn-plc', name: 'Shop-Floor PLC Telemetry', status: 'simulated', note: 'Static synthetic machine OEE metrics; no hardware integration' },
+        { id: 'conn-bank', name: 'Bank & Payment APIs', status: 'not-implemented', note: 'Manual internal invoice settlement records only' },
+        { id: 'conn-payroll', name: 'Payroll & Biometric Sync', status: 'not-implemented', note: 'Manual attendance + flat 12% CTC estimate summary only' },
       ],
     },
   };
 }
 
+function appendSimMovement(prev, entry) {
+  return [
+    {
+      _id: `mov-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+      createdAt: new Date().toISOString(),
+      ...entry,
+    },
+    ...(prev.movements || []),
+  ];
+}
+
+export function buildSimMaterialPlan(simDb, wo) {
+  const bom = (simDb.boms || []).find((b) => b.productSku.toUpperCase() === wo.productSku.toUpperCase());
+  if (!bom) {
+    return { hasBom: false, bomRevision: null, components: [], shortages: [] };
+  }
+  const stockBySku = new Map(simDb.inventory.map((i) => [i.sku.toUpperCase(), i]));
+  const components = bom.components.map((c) => {
+    const sku = c.materialSku.toUpperCase();
+    const inv = stockBySku.get(sku) || null;
+    const requiredQty = Number((c.qtyPerUnit * wo.targetQty).toFixed(3));
+    const availableQty = inv ? inv.qty : 0;
+    const shortageQty = Number(Math.max(0, requiredQty - availableQty).toFixed(3));
+    return {
+      materialSku: sku,
+      materialName: c.materialName,
+      unit: c.unit,
+      qtyPerUnit: c.qtyPerUnit,
+      requiredQty,
+      availableQty,
+      shortageQty,
+      itemId: inv ? inv._id : null,
+      sufficient: Boolean(inv) && availableQty >= requiredQty,
+    };
+  });
+  return {
+    hasBom: true,
+    bomRevision: bom.revision,
+    components,
+    shortages: components.filter((c) => !c.sufficient),
+  };
+}
+
 export const simMutators = {
-  createInventoryItem: (prev, payload) => ({
+  createInventoryItem: (prev, payload, actorName) => {
+    const item = { _id: `inv-${Date.now()}`, ...payload, sku: payload.sku.toUpperCase() };
+    const movements =
+      item.qty > 0
+        ? appendSimMovement(prev, {
+            item: item._id,
+            itemSku: item.sku,
+            itemName: item.name,
+            refCode: 'INIT-ENTRY',
+            movementType: 'IN',
+            qtyDelta: item.qty,
+            note: 'Initial item registration (Offline Preview)',
+            actorName: actorName || 'Demo User',
+          })
+        : prev.movements || [];
+    return { ...prev, inventory: [item, ...prev.inventory], movements };
+  },
+
+  updateInventoryItem: (prev, id, payload) => ({
     ...prev,
-    inventory: [{ _id: `inv-${Date.now()}`, ...payload, sku: payload.sku.toUpperCase() }, ...prev.inventory],
+    inventory: prev.inventory.map((i) => (i._id === id ? { ...i, ...payload } : i)),
   }),
 
-  adjustStock: (prev, id, payload) => ({
-    ...prev,
-    inventory: prev.inventory.map((i) => {
-      if (i._id !== id) return i;
-      const delta = payload.movementType === 'OUT' ? -Math.abs(payload.qty) : Math.abs(payload.qty);
-      if (i.qty + delta < 0) throw new Error(`Insufficient stock for ${i.sku}`);
-      return { ...i, qty: Number((i.qty + delta).toFixed(2)) };
-    }),
-  }),
+  adjustStock: (prev, id, payload, actorName) => {
+    const target = prev.inventory.find((i) => i._id === id);
+    if (!target) return prev;
+    const rawQty = Number(payload.qty);
+    const delta = payload.movementType === 'OUT' ? -Math.abs(rawQty) : payload.movementType === 'IN' ? Math.abs(rawQty) : rawQty;
+    if (target.qty + delta < 0) throw new Error(`Insufficient stock for ${target.sku}`);
+    return {
+      ...prev,
+      inventory: prev.inventory.map((i) => (i._id === id ? { ...i, qty: Number((i.qty + delta).toFixed(3)) } : i)),
+      movements: appendSimMovement(prev, {
+        item: target._id,
+        itemSku: target.sku,
+        itemName: target.name,
+        refCode: payload.refCode,
+        movementType: payload.movementType,
+        qtyDelta: delta,
+        note: payload.note || 'Manual stock adjustment (Offline Preview)',
+        actorName: actorName || 'Demo User',
+      }),
+    };
+  },
 
   createPurchaseOrder: (prev, payload) => {
     const vendor = prev.vendors.find((v) => v._id === payload.vendorId);
@@ -204,21 +285,61 @@ export const simMutators = {
     vendors: [{ _id: `vnd-${Date.now()}`, totalSpend: 0, ...payload }, ...prev.vendors],
   }),
 
+  updateVendor: (prev, id, payload) => ({
+    ...prev,
+    vendors: prev.vendors.map((v) => (v._id === id ? { ...v, ...payload } : v)),
+  }),
+
+  updatePurchaseOrderStatus: (prev, poId, status) => {
+    const po = prev.purchaseOrders.find((p) => p._id === poId);
+    if (!po) return prev;
+    if (po.grnPosted || po.status === 'received') {
+      throw new Error('Cannot change status after GRN is posted');
+    }
+    return {
+      ...prev,
+      purchaseOrders: prev.purchaseOrders.map((p) => (p._id === poId ? { ...p, status } : p)),
+    };
+  },
+
   deletePurchaseOrder: (prev, poId) => ({
     ...prev,
     purchaseOrders: prev.purchaseOrders.filter((p) => p._id !== poId || p.grnPosted),
   }),
 
-  postGrn: (prev, poId) => {
+  postGrn: (prev, poId, actorName) => {
     const po = prev.purchaseOrders.find((p) => p._id === poId);
     if (!po || po.grnPosted) return prev;
+    if (po.status === 'cancelled') throw new Error(`Cannot post GRN for cancelled PO ${po.poNumber}`);
+    let nextMovements = prev.movements || [];
+    const nextInventory = prev.inventory.map((item) => {
+      const line = po.lines.find((l) => l.sku === item.sku);
+      if (!line) return item;
+      nextMovements = [
+        {
+          _id: `mov-grn-${Date.now()}-${item.sku}`,
+          item: item._id,
+          itemSku: item.sku,
+          itemName: item.name,
+          refCode: `GRN-${po.poNumber}`,
+          movementType: 'IN',
+          qtyDelta: line.qty,
+          note: `Goods receipt posted from ${po.poNumber}`,
+          actorName: actorName || 'Demo User',
+          createdAt: new Date().toISOString(),
+        },
+        ...nextMovements,
+      ];
+      return { ...item, qty: Number((item.qty + line.qty).toFixed(3)) };
+    });
     return {
       ...prev,
       purchaseOrders: prev.purchaseOrders.map((p) => (p._id === poId ? { ...p, status: 'received', grnPosted: true } : p)),
-      inventory: prev.inventory.map((item) => {
-        const line = po.lines.find((l) => l.sku === item.sku);
-        return line ? { ...item, qty: item.qty + line.qty } : item;
-      }),
+      inventory: nextInventory,
+      movements: nextMovements,
+      vendors: prev.vendors.map((v) =>
+        v._id === po.vendor ? { ...v, totalSpend: (v.totalSpend || 0) + po.totalValue } : v,
+      ),
     };
   },
 
@@ -239,17 +360,86 @@ export const simMutators = {
     ],
   }),
 
-  advanceWorkOrder: (prev, woId) => ({
-    ...prev,
-    workOrders: prev.workOrders.map((w) => {
-      if (w._id !== woId) return w;
-      const idx = STAGES.indexOf(w.stage);
-      if (idx >= STAGES.length - 1) return w;
-      const next = STAGES[idx + 1];
-      const completedQty = next === 'Completed' ? w.targetQty : Math.round(w.targetQty * ((idx + 1) / (STAGES.length - 1)));
-      return { ...w, stage: next, status: next === 'Completed' ? 'completed' : 'active', completedQty };
-    }),
-  }),
+  advanceWorkOrder: (prev, woId, actorName) => {
+    const target = prev.workOrders.find((w) => w._id === woId);
+    if (!target) return prev;
+    const idx = STAGES.indexOf(target.stage);
+    if (idx >= STAGES.length - 1) return prev;
+    const next = STAGES[idx + 1];
+    let nextInventory = prev.inventory;
+    let nextMovements = prev.movements || [];
+    let materialsPosted = Boolean(target.materialsPosted);
+    let finishedGoodsPosted = Boolean(target.finishedGoodsPosted);
+
+    if (next === 'Completed') {
+      if (!materialsPosted) {
+        const plan = buildSimMaterialPlan(prev, target);
+        if (plan.hasBom) {
+          if (plan.shortages.length > 0) {
+            throw new Error(
+              `Insufficient BOM stock to complete ${target.woNumber}: ${plan.shortages.map((s) => `${s.materialSku} (need ${s.requiredQty}, have ${s.availableQty})`).join('; ')}`,
+            );
+          }
+          const reqBySku = new Map(plan.components.map((c) => [c.materialSku, c.requiredQty]));
+          nextInventory = nextInventory.map((item) => {
+            const reqQty = reqBySku.get(item.sku.toUpperCase());
+            if (!reqQty) return item;
+            nextMovements = [
+              {
+                _id: `mov-wo-out-${Date.now()}-${item.sku}`,
+                item: item._id,
+                itemSku: item.sku,
+                itemName: item.name,
+                refCode: target.woNumber,
+                movementType: 'OUT',
+                qtyDelta: -reqQty,
+                note: `Material consumed on completion of ${target.woNumber}`,
+                actorName: actorName || 'Demo User',
+                createdAt: new Date().toISOString(),
+              },
+              ...nextMovements,
+            ];
+            return { ...item, qty: Number((item.qty - reqQty).toFixed(3)) };
+          });
+          materialsPosted = true;
+        }
+      }
+      if (!finishedGoodsPosted) {
+        nextInventory = nextInventory.map((item) => {
+          if (item.sku.toUpperCase() !== target.productSku.toUpperCase()) return item;
+          finishedGoodsPosted = true;
+          nextMovements = [
+            {
+              _id: `mov-wo-in-${Date.now()}-${item.sku}`,
+              item: item._id,
+              itemSku: item.sku,
+              itemName: item.name,
+              refCode: target.woNumber,
+              movementType: 'IN',
+              qtyDelta: target.targetQty,
+              note: `Finished goods received from completed ${target.woNumber}`,
+              actorName: actorName || 'Demo User',
+              createdAt: new Date().toISOString(),
+            },
+            ...nextMovements,
+          ];
+          return { ...item, qty: Number((item.qty + target.targetQty).toFixed(3)) };
+        });
+      }
+    }
+
+    const completedQty = next === 'Completed' ? target.targetQty : Math.round(target.targetQty * ((idx + 1) / (STAGES.length - 1)));
+    return {
+      ...prev,
+      inventory: nextInventory,
+      movements: nextMovements,
+      workOrders: prev.workOrders.map((w) =>
+        w._id === woId
+          ? { ...w, stage: next, status: next === 'Completed' ? 'completed' : 'active', completedQty, materialsPosted, finishedGoodsPosted }
+          : w,
+      ),
+    };
+  },
 
   toggleWorkOrderHold: (prev, woId) => ({
     ...prev,
@@ -331,22 +521,37 @@ export const simMutators = {
     customers: [{ _id: `cus-${Date.now()}`, ...payload, accountOwner: userName || 'Sales Exec', outstandingBalance: 0, ltv: 0, health: 'new' }, ...prev.customers],
   }),
 
+  updateCustomer: (prev, id, payload) => ({
+    ...prev,
+    customers: prev.customers.map((c) => (c._id === id ? { ...c, ...payload } : c)),
+  }),
+
+  updateSalesOrderStatus: (prev, id, status) => ({
+    ...prev,
+    salesOrders: prev.salesOrders.map((o) => (o._id === id ? { ...o, status } : o)),
+  }),
+
   generateInvoiceFromOrder: (prev, soId) => {
     const so = prev.salesOrders.find((o) => o._id === soId);
     if (!so) return prev;
     const subtotal = so.totalValue;
     const gstAmount = Math.round(subtotal * 0.18);
+    const totalAmount = subtotal + gstAmount;
     return {
       ...prev,
+      customers: prev.customers.map((c) =>
+        c._id === so.customer ? { ...c, outstandingBalance: (c.outstandingBalance || 0) + totalAmount, ltv: (c.ltv || 0) + totalAmount } : c,
+      ),
       invoices: [
         {
           _id: `invf-${Date.now()}`,
           invoiceNumber: `INV-2026-${Math.floor(420 + Math.random() * 570)}`,
+          customer: so.customer,
           customerName: so.customerName,
           soNumber: so.soNumber,
           subtotal,
           gstAmount,
-          totalAmount: subtotal + gstAmount,
+          totalAmount,
           status: 'sent',
           issuedAt: new Date().toISOString(),
           dueDate: new Date(Date.now() + 30 * 86400000).toISOString(),
@@ -405,10 +610,29 @@ export const simMutators = {
     expenses: [{ _id: `exp-${Date.now()}`, voucherNo: `EXP-${Math.floor(910 + Math.random() * 880)}`, ...payload, incurredAt: new Date().toISOString(), recordedBy: userName || 'Finance Team' }, ...prev.expenses],
   }),
 
-  markInvoicePaid: (prev, id) => ({
-    ...prev,
-    invoices: prev.invoices.map((i) => (i._id === id ? { ...i, status: 'paid' } : i)),
-  }),
+  updateInvoiceStatus: (prev, id, nextStatus) => {
+    const existing = prev.invoices.find((i) => i._id === id);
+    if (!existing) return prev;
+    const wasPaid = existing.status === 'paid';
+    const nextPaid = nextStatus === 'paid';
+    let customers = prev.customers;
+    if (wasPaid !== nextPaid) {
+      customers = prev.customers.map((c) => {
+        if (c._id !== existing.customer && c.name !== existing.customerName) return c;
+        const nextBal = nextPaid
+          ? Math.max(0, (c.outstandingBalance || 0) - existing.totalAmount)
+          : (c.outstandingBalance || 0) + existing.totalAmount;
+        return { ...c, outstandingBalance: nextBal };
+      });
+    }
+    return {
+      ...prev,
+      customers,
+      invoices: prev.invoices.map((i) => (i._id === id ? { ...i, status: nextStatus } : i)),
+    };
+  },
+
+  markInvoicePaid: (prev, id) => simMutators.updateInvoiceStatus(prev, id, 'paid'),
 
   deleteExpense: (prev, id) => ({
     ...prev,
@@ -426,6 +650,11 @@ export const simMutators = {
   createEmployee: (prev, payload) => ({
     ...prev,
     employees: [...prev.employees, { _id: `emp-${Date.now()}`, empCode: `NX-E${Math.floor(200 + Math.random() * 790)}`, ...payload, attendanceStatus: 'present', attendancePct: 100 }],
+  }),
+
+  updateEmployee: (prev, id, payload) => ({
+    ...prev,
+    employees: prev.employees.map((e) => (e._id === id ? { ...e, ...payload } : e)),
   }),
 
   decideLeave: (prev, id, status, userName) => ({

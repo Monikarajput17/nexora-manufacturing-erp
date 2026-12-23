@@ -2,7 +2,7 @@
 
 Welcome to the evaluation package for **NEXORA MANUFACTURING ERP DEMO**, an independent demonstration ERP built for the fictional manufacturer **Nexora Industrial Works** (Pune, India).
 
-> **Evaluation Notice:** Every screen displays a **DEMO ENVIRONMENT** banner. All companies, SKUs, suppliers, customers, employees, and financial records are 100% synthetic. This demonstration software is **not** production-certified and does **not** connect to real GST, e-Way Bill, banking, payroll, or shop-floor PLC systems.
+> **Scope & Evaluation Notice:** The application ships with a **deployable Express + MongoDB backend** and a synthetic demo dataset (*Nexora Industrial Works*, Pune) plus an optional **Simulated Offline Preview** mode. It does **not** connect to live banking/payment APIs, statutory payroll filing, biometric hardware, GST/e-Way Bill portals, or shop-floor PLC/IoT hardware.
 
 ## Documents Included
 
@@ -15,7 +15,12 @@ Welcome to the evaluation package for **NEXORA MANUFACTURING ERP DEMO**, an inde
 
 ## Quick Launch (Isolated Local Demo)
 
-From `F:\nexora-manufacturing-demo`:
+From the project root directory:
+- **Install dependencies:**
+  ```bash
+  npm --prefix server ci
+  npm --prefix client ci
+  ```
 - **Terminal 1 (API + Ephemeral Seeded MongoDB):**
   ```powershell
   $env:USE_EPHEMERAL_DB="true"; $env:PORT="5050"; $env:CLIENT_ORIGIN="http://localhost:5174"; node server\src\server.js
@@ -25,3 +30,5 @@ From `F:\nexora-manufacturing-demo`:
   npm --prefix client run dev -- --port 5174 --strictPort
   ```
 - Open `http://localhost:5174` and sign in via **Safe Demo Login**.
+
+> Note: Production deployments must use a persistent MongoDB instance, set `NODE_ENV=production`, `ENABLE_DEMO_LOGIN=false`, and a strong `JWT_SECRET` (`>= 32` characters). See `README.md` for full setup and troubleshooting instructions.

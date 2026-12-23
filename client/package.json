@@ -2,7 +2,7 @@
   "name": "nexora-erp-client",
   "version": "1.0.0",
   "private": true,
-  "description": "React + Vite frontend for NEXORA MANUFACTURING ERP DEMO.",
+  "description": "React + Vite frontend for Nexora Manufacturing ERP (with optional Simulated Offline Preview mode).",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -31,7 +31,7 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
-    "jsdom": "^25.0.1",
+    "jsdom": "^27.4.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "vite": "^8.4.4",

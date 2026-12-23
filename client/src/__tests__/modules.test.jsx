@@ -73,6 +73,17 @@ describe('Remaining 6 ERP UI Modules & Login Error Handling', () => {
     expect(grnButtons.length).toBeGreaterThan(0);
     fireEvent.click(grnButtons[0]);
     expect(await screen.findByText(/Inventory updated/i)).toBeInTheDocument();
+
+    const poStatusSelects = screen.getAllByLabelText(/Status for PO-/i);
+    if (poStatusSelects.length > 0) {
+      fireEvent.change(poStatusSelects[0], { target: { value: 'approved' } });
+      expect(await screen.findByText(/status to approved/i)).toBeInTheDocument();
+    }
+
+    const editVndBtns = screen.getAllByRole('button', { name: /Edit VND-/i });
+    fireEvent.click(editVndBtns[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Save Supplier/i }));
+    expect(await screen.findByText(/Updated supplier/i)).toBeInTheDocument();
   });
 
   it('exercises ProductionPage (schedule work order, hold/resume, and stage advance)', async () => {
@@ -82,6 +93,11 @@ describe('Remaining 6 ERP UI Modules & Login Error Handling', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Schedule Work Order/i }));
     fireEvent.click(screen.getAllByRole('button', { name: /Schedule Work Order/i }).pop());
+
+    const mrpBtns = await screen.findAllByRole('button', { name: /Materials for WO-/i });
+    fireEvent.click(mrpBtns[0]);
+    expect(await screen.findByText(/BOM Material Requirements/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Close modal|Close/i }));
 
     const nextBtns = await screen.findAllByRole('button', { name: /Next Stage/i });
     expect(nextBtns.length).toBeGreaterThan(0);
@@ -132,6 +148,10 @@ describe('Remaining 6 ERP UI Modules & Login Error Handling', () => {
       fireEvent.click(approveBtn);
       expect(await screen.findByText(/Leave approved/i)).toBeInTheDocument();
 
+      const attSelects = screen.getAllByLabelText(/Attendance for /i);
+      fireEvent.change(attSelects[0], { target: { value: 'absent' } });
+      expect(await screen.findByText(/to absent/i)).toBeInTheDocument();
+
       // Reports
       fireEvent.click(screen.getByRole('link', { name: /Reports/i }));
       expect(await screen.findByRole('heading', { name: /Reports & Data Exports/i })).toBeInTheDocument();
@@ -166,6 +186,10 @@ describe('Remaining 6 ERP UI Modules & Login Error Handling', () => {
     fireEvent.click(screen.getByRole('button', { name: /Apply Adjustment/i }));
     expect(await screen.findByText(/Updated stock for/i)).toBeInTheDocument();
 
+    fireEvent.click(screen.getAllByRole('button', { name: /Edit RM-TEST-88/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    expect(await screen.findByText(/Updated metadata for RM-TEST-88/i)).toBeInTheDocument();
+
     // BOM create & update
     fireEvent.click(screen.getByRole('link', { name: /Bill of Materials/i }));
     fireEvent.click(screen.getByRole('button', { name: /Update BOM/i }));
@@ -188,13 +212,24 @@ describe('Remaining 6 ERP UI Modules & Login Error Handling', () => {
     fireEvent.click(screen.getByRole('button', { name: /Confirm Sales Order/i }));
     expect(await screen.findByText(/Sales Order created/i)).toBeInTheDocument();
 
-    // Finance: Mark Paid + Record Expense + Delete Expense
+    const soSelects = screen.getAllByLabelText(/Status for SO-/i);
+    fireEvent.change(soSelects[0], { target: { value: 'in-production' } });
+    expect(await screen.findByText(/to in-production/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Edit Sahyadri Buyer Ltd/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Save Customer/i }));
+    expect(await screen.findByText(/Updated customer Sahyadri Buyer Ltd/i)).toBeInTheDocument();
+
+    // Finance: Mark Paid + Status Toggle + Record Expense
     fireEvent.click(screen.getByRole('link', { name: /Finance/i }));
+    const invSelects = screen.getAllByLabelText(/Invoice status for INV-/i);
+    fireEvent.change(invSelects[0], { target: { value: 'partial' } });
+    expect(await screen.findByText(/to partial/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Record Expense/i }));
     fireEvent.change(screen.getByPlaceholderText(/Calibration service/i), { target: { value: 'Coolant filter pack' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Expense/i }));
     expect(await screen.findByText(/Expense voucher recorded/i)).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('exercises full Admin Settings (register user, change role/status, edit plant settings) and enforces viewer RBAC', async () => {
     await enterPreviewAsAdmin();

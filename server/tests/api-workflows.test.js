@@ -162,6 +162,20 @@ describe('Extended API Endpoints, Edge Cases & Error Handling', () => {
       .set('Authorization', `Bearer ${storeToken}`);
     const item = invList.body.items[0];
 
+    const updItem = await request(app)
+      .patch(`/api/inventory/${item._id}`)
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({ locationBin: 'Z-99', reorderLevel: 75 });
+    expect(updItem.status).toBe(200);
+    expect(updItem.body.item.locationBin).toBe('Z-99');
+
+    const updVnd = await request(app)
+      .patch(`/api/procurement/vendors/${newVnd.body.vendor._id}`)
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({ status: 'preferred' });
+    expect(updVnd.status).toBe(200);
+    expect(updVnd.body.vendor.status).toBe('preferred');
+
     const newPo = await request(app)
       .post('/api/procurement/orders')
       .set('Authorization', `Bearer ${storeToken}`)
@@ -171,6 +185,30 @@ describe('Extended API Endpoints, Edge Cases & Error Handling', () => {
         lines: [{ itemId: item._id, qty: 10, rate: 250 }],
       });
     expect(newPo.status).toBe(201);
+
+    const poStatus = await request(app)
+      .patch(`/api/procurement/orders/${newPo.body.order._id}/status`)
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({ status: 'approved' });
+    expect(poStatus.status).toBe(200);
+    expect(poStatus.body.order.status).toBe('approved');
+
+    const cancelPo = await request(app)
+      .post('/api/procurement/orders')
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({
+        vendorId: newVnd.body.vendor._id,
+        eta: '2026-12-29',
+        lines: [{ itemId: item._id, qty: 5, rate: 250 }],
+      });
+    await request(app)
+      .patch(`/api/procurement/orders/${cancelPo.body.order._id}/status`)
+      .set('Authorization', `Bearer ${storeToken}`)
+      .send({ status: 'cancelled' });
+    const blockedGrn = await request(app)
+      .post(`/api/procurement/orders/${cancelPo.body.order._id}/grn`)
+      .set('Authorization', `Bearer ${storeToken}`);
+    expect(blockedGrn.status).toBe(400);
 
     const firstGrn = await request(app)
       .post(`/api/procurement/orders/${newPo.body.order._id}/grn`)
@@ -222,17 +260,61 @@ describe('Extended API Endpoints, Edge Cases & Error Handling', () => {
     expect(holdRes.status).toBe(200);
     expect(holdRes.body.workOrder.status).toBe('hold');
 
+    const matPlan = await request(app)
+      .get(`/api/production/work-orders/${woId}/materials`)
+      .set('Authorization', `Bearer ${plantToken}`);
+    expect(matPlan.status).toBe(200);
+    expect(matPlan.body.hasBom).toBe(true);
+    expect(matPlan.body.shortages).toHaveLength(0);
+
+    const invBefore = await request(app)
+      .get('/api/inventory')
+      .set('Authorization', `Bearer ${plantToken}`);
+    const fgBefore = invBefore.body.items.find((i) => i.sku === 'NX-VLV-100');
+    const rmBefore = invBefore.body.items.find((i) => i.sku === 'RM-SS316-01');
+
+    let lastAdv;
     for (let i = 0; i < 4; i++) {
-      const adv = await request(app)
+      lastAdv = await request(app)
         .post(`/api/production/work-orders/${woId}/advance`)
         .set('Authorization', `Bearer ${plantToken}`);
-      expect(adv.status).toBe(200);
+      expect(lastAdv.status).toBe(200);
     }
+    expect(lastAdv.body.inventoryImpact.consumedCount).toBe(4);
+    expect(lastAdv.body.inventoryImpact.finishedGoodsAdded).toBe(20);
+
+    const invAfter = await request(app)
+      .get('/api/inventory')
+      .set('Authorization', `Bearer ${plantToken}`);
+    const fgAfter = invAfter.body.items.find((i) => i.sku === 'NX-VLV-100');
+    const rmAfter = invAfter.body.items.find((i) => i.sku === 'RM-SS316-01');
+    expect(fgAfter.qty).toBe(fgBefore.qty + 20);
+    expect(rmAfter.qty).toBe(rmBefore.qty - 170);
 
     const overAdv = await request(app)
       .post(`/api/production/work-orders/${woId}/advance`)
       .set('Authorization', `Bearer ${plantToken}`);
     expect(overAdv.status).toBe(400);
+
+    const hugeWo = await request(app)
+      .post('/api/production/work-orders')
+      .set('Authorization', `Bearer ${plantToken}`)
+      .send({
+        productSku: 'NX-VLV-100',
+        productName: 'Nexora Servo Control Valve NV-100',
+        targetQty: 999,
+        lineName: 'Line P2 — Valve Assembly',
+        dueDate: '2026-12-30',
+      });
+    expect(hugeWo.status).toBe(201);
+    let hugeAdv;
+    for (let i = 0; i < 4; i++) {
+      hugeAdv = await request(app)
+        .post(`/api/production/work-orders/${hugeWo.body.workOrder._id}/advance`)
+        .set('Authorization', `Bearer ${plantToken}`);
+    }
+    expect(hugeAdv.status).toBe(400);
+    expect(hugeAdv.body.error.code).toBe('INSUFFICIENT_MATERIALS');
 
     const badInsp = await request(app)
       .post('/api/quality/inspections')
@@ -285,6 +367,13 @@ describe('Extended API Endpoints, Edge Cases & Error Handling', () => {
       .set('Authorization', `Bearer ${salesToken}`)
       .send({ code: 'CUS-900', name: 'Konkan Controls Pvt Ltd', city: 'Pune, MH' });
     expect(cust.status).toBe(201);
+
+    const custUpd = await request(app)
+      .patch(`/api/sales/customers/${cust.body.customer._id}`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({ health: 'strong', creditLimit: 3500000 });
+    expect(custUpd.status).toBe(200);
+    expect(custUpd.body.customer.creditLimit).toBe(3500000);
 
     const lead = await request(app)
       .post('/api/sales/leads')
@@ -349,11 +438,48 @@ describe('Extended API Endpoints, Edge Cases & Error Handling', () => {
       .set('Authorization', `Bearer ${finToken}`);
     expect(expDel.status).toBe(200);
 
+    const finSummary = await request(app)
+      .get('/api/finance/summary')
+      .set('Authorization', `Bearer ${finToken}`);
+    expect(finSummary.body.bankIntegration.connected).toBe(false);
+    const openInv = finSummary.body.invoices.find((i) => i.status !== 'paid');
+    const custListBefore = await request(app)
+      .get('/api/sales/customers')
+      .set('Authorization', `Bearer ${salesToken}`);
+    const invCustBefore = custListBefore.body.customers.find((c) => c._id === openInv.customer);
+    await request(app)
+      .patch(`/api/finance/invoices/${openInv._id}/status`)
+      .set('Authorization', `Bearer ${finToken}`)
+      .send({ status: 'paid' });
+    const custAfterPaid = await request(app)
+      .get('/api/sales/customers')
+      .set('Authorization', `Bearer ${salesToken}`);
+    const invCustPaid = custAfterPaid.body.customers.find((c) => c._id === openInv.customer);
+    expect(invCustPaid.outstandingBalance).toBe(Math.max(0, invCustBefore.outstandingBalance - openInv.totalAmount));
+    await request(app)
+      .patch(`/api/finance/invoices/${openInv._id}/status`)
+      .set('Authorization', `Bearer ${finToken}`)
+      .send({ status: 'sent' });
+    const custAfterRevert = await request(app)
+      .get('/api/sales/customers')
+      .set('Authorization', `Bearer ${salesToken}`);
+    const invCustReverted = custAfterRevert.body.customers.find((c) => c._id === openInv.customer);
+    expect(invCustReverted.outstandingBalance).toBe(
+      Math.max(0, invCustBefore.outstandingBalance - openInv.totalAmount) + openInv.totalAmount,
+    );
+
     const emp = await request(app)
       .post('/api/hr/employees')
       .set('Authorization', `Bearer ${hrToken}`)
       .send({ fullName: 'Aarti Kulkarni', department: 'Production', designation: 'Operator', monthlyCtc: 38000 });
     expect(emp.status).toBe(201);
+
+    const attUpd = await request(app)
+      .patch(`/api/hr/employees/${emp.body.employee._id}`)
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({ attendanceStatus: 'leave' });
+    expect(attUpd.status).toBe(200);
+    expect(attUpd.body.employee.attendanceStatus).toBe('leave');
 
     const badLeave = await request(app)
       .post('/api/hr/leaves')
