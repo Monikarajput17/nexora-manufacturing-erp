@@ -31,7 +31,7 @@ router.get(
     const inventoryValuation = items.reduce((sum, item) => sum + item.qty * item.unitCost, 0);
     const lowStockItems = items.filter((item) => item.qty <= item.reorderLevel);
     const activeWorkOrders = workOrders.filter((w) => w.status === 'active' || w.status === 'queued');
-    const pendingPOs = purchaseOrders.filter((p) => p.status !== 'received');
+    const pendingPOs = purchaseOrders.filter((p) => p.status !== 'received' && p.status !== 'cancelled');
     const totalSalesPipeline = salesOrders.reduce((sum, so) => sum + so.totalValue, 0);
     const totalReceivables = invoices
       .filter((inv) => inv.status !== 'paid')

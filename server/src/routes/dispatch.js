@@ -4,6 +4,7 @@ import Dispatch from '../models/Dispatch.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
+import { generateDocCode } from '../utils/codeGen.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -36,9 +37,9 @@ router.post(
     const hasVehicle = req.body.vehicleNo && req.body.vehicleNo !== 'Pending Assignment';
     const dispatch = await Dispatch.create({
       ...req.body,
-      dispatchNumber: `DSP-${Math.floor(6200 + Math.random() * 3700)}`,
+      dispatchNumber: generateDocCode('DSP', 4),
       status: hasVehicle ? 'loading' : 'planned',
-      simulatedEwayRef: hasVehicle ? `SIM-EWB-${Math.floor(910000 + Math.random() * 89000)}` : 'SIM-EWB-PENDING',
+      simulatedEwayRef: hasVehicle ? generateDocCode('SIM-EWB', 6) : 'SIM-EWB-PENDING',
       simulatedEwayStatus: hasVehicle ? 'generated' : 'pending',
     });
     res.status(201).json({ dispatch });
@@ -61,7 +62,7 @@ router.post(
     dispatch.status = DISPATCH_FLOW[nextIdx];
     dispatch.simulatedEwayStatus = EWAY_FLOW[nextIdx];
     if (dispatch.simulatedEwayRef === 'SIM-EWB-PENDING') {
-      dispatch.simulatedEwayRef = `SIM-EWB-${Math.floor(910000 + Math.random() * 89000)}`;
+      dispatch.simulatedEwayRef = generateDocCode('SIM-EWB', 6);
     }
     await dispatch.save();
     res.json({ dispatch });

@@ -45,7 +45,7 @@ Sign in as **Plant Director (`admin`)** and follow this 7-step operational flow:
 ### Step 3 — Engineering & Shop Floor (`Bill of Materials` → `Production Planning`)
 1. Open **Bill of Materials**, select `NX-VLV-100` (`Nexora Servo Control Valve NV-100`), and review the material cost + CNC labor allocation and live **Buildable** unit capacity calculated against current stock.
 2. Click **Update BOM** to revise labor cost or revision tag (`Rev 2.5`) and verify the unit cost recalculates automatically.
-3. Open **Production Planning**, click **Schedule Work Order**, then click **Next Stage** on an active work order (`WO-7202`) to advance it across `Planned → Machining → Assembly → Testing → Completed`.
+3. Open **Production Planning**, click **Schedule Work Order**, click **MRP** on a work order to check BOM material requirements & shortages, then click **Next Stage** on an active work order (`WO-7202`) to advance it across `Planned → Machining → Assembly → Testing → Completed` (completion deducts BOM components and adds finished goods to inventory when a BOM is linked and stock is sufficient).
 
 ### Step 4 — Metrology & Corrective Actions (`Quality Control`)
 1. Click **Log Inspection**, enter `sampleChecked: 20` and `rejectedCount: 2` (90% yield).
@@ -55,11 +55,11 @@ Sign in as **Plant Director (`admin`)** and follow this 7-step operational flow:
 ### Step 5 — Order-to-Cash (`Sales & CRM` → `Dispatch` → `Finance`)
 1. Open **Sales & CRM**, create a **New Sales Order** for `VayuFlow Process Systems` (e.g., 25 units of `NX-VLV-100`), then click **Generate Invoice** on the order.
 2. Open **Dispatch**, review the `Simulated e-Way Bill Refs` badge, and click **Advance** on a `planned` shipment to move it to `loading` / `in-transit` with a generated `SIM-EWB-*` reference.
-3. Open **Finance**, locate the newly issued invoice (including 18% GST), review the `Simulated GST Calculation` summary, and click **Mark Paid** to settle the invoice and reduce customer outstanding balance.
+3. Open **Finance**, locate the newly issued invoice (including 18% GST), review the **Manual Internal Ledger Only** banner and `Simulated GST Calculation` summary, and update invoice status (or click **Mark Paid**) — reversing `paid → sent` automatically restores customer outstanding balance.
 
 ### Step 6 — People Operations (`HR`)
-1. Open **HR**, click **Request Leave** to submit a synthetic leave entry, and approve or reject a `pending` request.
-2. Review the `Simulated Payroll Run` summary computed from active employee CTC figures.
+1. Open **HR**, update an employee's **Today** attendance dropdown (`present`/`leave`/`absent`), click **Request Leave** to submit a synthetic leave entry, and approve or reject a `pending` request.
+2. Review the `Estimated Monthly CTC Summary` (`Simulated Payroll Run` — flat 12% estimate only, no statutory filing or bank disbursement).
 
 ### Step 7 — Analytics, Exports & Governance (`Reports` → `Settings`)
 1. Open **Reports** and click **Inventory CSV**, **Work Orders CSV**, or **Snapshot JSON** to download live synthetic data files.

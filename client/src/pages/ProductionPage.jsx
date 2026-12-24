@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, FastForward, PauseCircle, PlayCircle, Factory, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, FastForward, PauseCircle, PlayCircle, Factory, CheckCircle2, Clock, Layers } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -24,6 +24,7 @@ export default function ProductionPage() {
   const canAdvance = can('admin', 'plant_manager', 'qa_lead');
 
   const [open, setOpen] = useState(false);
+  const [matState, setMatState] = useState({ open: false, plan: null });
   const [form, setForm] = useState(() => ({
     productSku: 'NX-VLV-100',
     productName: 'Nexora Servo Control Valve NV-100',
@@ -49,8 +50,27 @@ export default function ProductionPage() {
 
   const handleAdvance = async (wo) => {
     try {
-      await actions.advanceWorkOrder(wo._id);
-      toast(`Advanced ${wo.woNumber} to next stage`, 'success');
+      const res = await actions.advanceWorkOrder(wo._id);
+      const impact = res?.inventoryImpact;
+      if (impact && (impact.consumedCount > 0 || impact.finishedGoodsAdded > 0)) {
+        toast(
+          `Completed ${wo.woNumber}: consumed ${impact.consumedCount} BOM component(s), added ${impact.finishedGoodsAdded} ${impact.finishedGoodsSku || ''}`,
+          'success',
+        );
+      } else if (res?.workOrder?.stage === 'Completed' && impact && !impact.hasBom) {
+        toast(`Completed ${wo.woNumber} (no BOM linked — manual stock adjustment required if needed)`, 'info');
+      } else {
+        toast(`Advanced ${wo.woNumber} to next stage`, 'success');
+      }
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  const openMaterials = async (wo) => {
+    try {
+      const plan = await actions.getWorkOrderMaterials(wo._id);
+      setMatState({ open: true, plan });
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -135,41 +155,92 @@ export default function ProductionPage() {
             {
               key: 'action',
               label: 'Actions',
-              render: (r) =>
-                r.stage === 'Completed' ? (
-                  <span className="text-xs text-slate-500">Done</span>
-                ) : (
-                  <div className="flex items-center gap-1.5">
-                    {canAdvance ? (
-                      <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => handleAdvance(r)}>
-                        <FastForward className="h-3.5 w-3.5" />
-                        Next Stage
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-slate-500">Read-only</span>
-                    )}
-                    {canCreate && (
-                      <Button
-                        variant="secondary"
-                        className="px-2 py-1 text-xs"
-                        onClick={async () => {
-                          try {
-                            await actions.toggleWorkOrderHold(r._id);
-                            toast(r.status === 'hold' ? `Resumed ${r.woNumber}` : `Paused ${r.woNumber}`, 'info');
-                          } catch (err) {
-                            toast(err.message, 'error');
-                          }
-                        }}
-                      >
-                        {r.status === 'hold' ? <PlayCircle className="h-3.5 w-3.5" /> : <PauseCircle className="h-3.5 w-3.5" />}
-                      </Button>
-                    )}
-                  </div>
-                ),
+              render: (r) => (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
+                    aria-label={`Materials for ${r.woNumber}`}
+                    onClick={() => openMaterials(r)}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    MRP
+                  </Button>
+                  {r.stage === 'Completed' ? (
+                    <span className="text-xs text-slate-500">Done</span>
+                  ) : (
+                    <>
+                      {canAdvance ? (
+                        <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => handleAdvance(r)}>
+                          <FastForward className="h-3.5 w-3.5" />
+                          Next Stage
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-slate-500">Read-only</span>
+                      )}
+                      {canCreate && (
+                        <Button
+                          variant="secondary"
+                          className="px-2 py-1 text-xs"
+                          onClick={async () => {
+                            try {
+                              await actions.toggleWorkOrderHold(r._id);
+                              toast(r.status === 'hold' ? `Resumed ${r.woNumber}` : `Paused ${r.woNumber}`, 'info');
+                            } catch (err) {
+                              toast(err.message, 'error');
+                            }
+                          }}
+                        >
+                          {r.status === 'hold' ? <PlayCircle className="h-3.5 w-3.5" /> : <PauseCircle className="h-3.5 w-3.5" />}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
+              ),
             },
           ]}
         />
       </Panel>
+
+      <Modal
+        open={matState.open}
+        title={`BOM Material Requirements — ${matState.plan?.woNumber || ''}`}
+        onClose={() => setMatState({ open: false, plan: null })}
+      >
+        {matState.plan?.hasBom ? (
+          <div className="space-y-3 text-xs">
+            <div className="text-slate-400">
+              Product: <span className="font-mono text-teal-300">{matState.plan.productSku}</span> · Target Qty: <strong className="text-white">{matState.plan.targetQty}</strong> · {matState.plan.bomRevision}
+            </div>
+            <div className="max-h-72 space-y-2 overflow-y-auto">
+              {matState.plan.components.map((c) => (
+                <div key={c.materialSku} className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                  <div>
+                    <div className="font-medium text-white">{c.materialName}</div>
+                    <div className="font-mono text-[11px] text-slate-400">{c.materialSku} · Need {c.requiredQty} {c.unit}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className={c.sufficient ? 'text-teal-300 font-semibold' : 'text-rose-300 font-semibold'}>
+                      Avail: {c.availableQty} {c.unit}
+                    </div>
+                    {!c.sufficient && <div className="text-[11px] text-rose-400">Short {c.shortageQty} {c.unit}</div>}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="text-[11px] text-slate-500">
+              {matState.plan.materialsPosted
+                ? 'BOM materials have been deducted from inventory on WO completion.'
+                : 'Materials are automatically deducted (and finished goods added if SKU exists) when this work order reaches Completed.'}
+            </div>
+          </div>
+        ) : (
+          <p className="py-4 text-sm text-slate-400">
+            No Bill of Materials is linked to SKU <span className="font-mono text-teal-300">{matState.plan?.productSku}</span>. Completing this work order will not deduct components automatically.
+          </p>
+        )}
+      </Modal>
 
       <Modal open={open} title="Schedule Production Work Order" onClose={() => setOpen(false)}>
         <form onSubmit={handleCreate} className="space-y-3">

@@ -20,7 +20,7 @@ const purchaseOrderSchema = new mongoose.Schema(
     totalValue: { type: Number, required: true, min: 0 },
     status: {
       type: String,
-      enum: ['draft', 'pending', 'approved', 'in-transit', 'received'],
+      enum: ['draft', 'pending', 'approved', 'in-transit', 'received', 'cancelled'],
       default: 'pending',
     },
     eta: { type: Date, required: true },

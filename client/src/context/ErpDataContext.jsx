@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api';
 import { createInitialSimulatedDataset } from '../data/simulatedData';
-import { buildSimulatedView, simMutators } from '../data/simulatedStore';
+import { buildSimMaterialPlan, buildSimulatedView, simMutators } from '../data/simulatedStore';
 import { useAuth } from './AuthContext';
 
 const ErpDataContext = createContext(null);
@@ -108,19 +108,31 @@ export function ErpDataProvider({ children }) {
   const actions = {
     createInventoryItem: (payload) =>
       runMutation(() => apiRequest('/inventory', { method: 'POST', body: payload, token }), (p) =>
-        simMutators.createInventoryItem(p, payload),
+        simMutators.createInventoryItem(p, payload, user?.name),
+      ),
+    updateInventoryItem: (id, payload) =>
+      runMutation(() => apiRequest(`/inventory/${id}`, { method: 'PATCH', body: payload, token }), (p) =>
+        simMutators.updateInventoryItem(p, id, payload),
       ),
     adjustStock: (id, payload) =>
       runMutation(() => apiRequest(`/inventory/${id}/adjust`, { method: 'POST', body: payload, token }), (p) =>
-        simMutators.adjustStock(p, id, payload),
+        simMutators.adjustStock(p, id, payload, user?.name),
       ),
     createPurchaseOrder: (payload) =>
       runMutation(() => apiRequest('/procurement/orders', { method: 'POST', body: payload, token }), (p) =>
         simMutators.createPurchaseOrder(p, payload),
       ),
+    updatePurchaseOrderStatus: (poId, status) =>
+      runMutation(() => apiRequest(`/procurement/orders/${poId}/status`, { method: 'PATCH', body: { status }, token }), (p) =>
+        simMutators.updatePurchaseOrderStatus(p, poId, status),
+      ),
     createVendor: (payload) =>
       runMutation(() => apiRequest('/procurement/vendors', { method: 'POST', body: payload, token }), (p) =>
         simMutators.createVendor(p, payload),
+      ),
+    updateVendor: (id, payload) =>
+      runMutation(() => apiRequest(`/procurement/vendors/${id}`, { method: 'PATCH', body: payload, token }), (p) =>
+        simMutators.updateVendor(p, id, payload),
       ),
     deletePurchaseOrder: (poId) =>
       runMutation(() => apiRequest(`/procurement/orders/${poId}`, { method: 'DELETE', token }), (p) =>
@@ -128,7 +140,7 @@ export function ErpDataProvider({ children }) {
       ),
     postGrn: (poId) =>
       runMutation(() => apiRequest(`/procurement/orders/${poId}/grn`, { method: 'POST', token }), (p) =>
-        simMutators.postGrn(p, poId),
+        simMutators.postGrn(p, poId, user?.name),
       ),
     createWorkOrder: (payload) =>
       runMutation(() => apiRequest('/production/work-orders', { method: 'POST', body: payload, token }), (p) =>
@@ -136,8 +148,24 @@ export function ErpDataProvider({ children }) {
       ),
     advanceWorkOrder: (woId) =>
       runMutation(() => apiRequest(`/production/work-orders/${woId}/advance`, { method: 'POST', token }), (p) =>
-        simMutators.advanceWorkOrder(p, woId),
+        simMutators.advanceWorkOrder(p, woId, user?.name),
       ),
+    getWorkOrderMaterials: async (woId) => {
+      if (mode === 'api') {
+        return apiRequest(`/production/work-orders/${woId}/materials`, { token });
+      }
+      const wo = simDb.workOrders.find((w) => w._id === woId);
+      if (!wo) throw new Error('Work order not found');
+      const plan = buildSimMaterialPlan(simDb, wo);
+      return {
+        woNumber: wo.woNumber,
+        productSku: wo.productSku,
+        targetQty: wo.targetQty,
+        materialsPosted: Boolean(wo.materialsPosted),
+        finishedGoodsPosted: Boolean(wo.finishedGoodsPosted),
+        ...plan,
+      };
+    },
     toggleWorkOrderHold: (woId) =>
       runMutation(() => apiRequest(`/production/work-orders/${woId}/hold`, { method: 'PATCH', token }), (p) =>
         simMutators.toggleWorkOrderHold(p, woId),
@@ -166,6 +194,10 @@ export function ErpDataProvider({ children }) {
       runMutation(() => apiRequest('/sales/orders', { method: 'POST', body: payload, token }), (p) =>
         simMutators.createSalesOrder(p, payload),
       ),
+    updateSalesOrderStatus: (soId, status) =>
+      runMutation(() => apiRequest(`/sales/orders/${soId}/status`, { method: 'PATCH', body: { status }, token }), (p) =>
+        simMutators.updateSalesOrderStatus(p, soId, status),
+      ),
     createLead: (payload) =>
       runMutation(() => apiRequest('/sales/leads', { method: 'POST', body: payload, token }), (p) =>
         simMutators.createLead(p, payload, user?.name),
@@ -173,6 +205,10 @@ export function ErpDataProvider({ children }) {
     createCustomer: (payload) =>
       runMutation(() => apiRequest('/sales/customers', { method: 'POST', body: payload, token }), (p) =>
         simMutators.createCustomer(p, payload, user?.name),
+      ),
+    updateCustomer: (id, payload) =>
+      runMutation(() => apiRequest(`/sales/customers/${id}`, { method: 'PATCH', body: payload, token }), (p) =>
+        simMutators.updateCustomer(p, id, payload),
       ),
     generateInvoiceFromOrder: (soId) =>
       runMutation(() => apiRequest(`/sales/orders/${soId}/invoice`, { method: 'POST', token }), (p) =>
@@ -198,6 +234,10 @@ export function ErpDataProvider({ children }) {
       runMutation(() => apiRequest('/finance/expenses', { method: 'POST', body: payload, token }), (p) =>
         simMutators.createExpense(p, payload, user?.name),
       ),
+    updateInvoiceStatus: (id, status) =>
+      runMutation(() => apiRequest(`/finance/invoices/${id}/status`, { method: 'PATCH', body: { status }, token }), (p) =>
+        simMutators.updateInvoiceStatus(p, id, status),
+      ),
     markInvoicePaid: (id) =>
       runMutation(() => apiRequest(`/finance/invoices/${id}/status`, { method: 'PATCH', body: { status: 'paid' }, token }), (p) =>
         simMutators.markInvoicePaid(p, id),
@@ -213,6 +253,10 @@ export function ErpDataProvider({ children }) {
     createEmployee: (payload) =>
       runMutation(() => apiRequest('/hr/employees', { method: 'POST', body: payload, token }), (p) =>
         simMutators.createEmployee(p, payload),
+      ),
+    updateEmployee: (id, payload) =>
+      runMutation(() => apiRequest(`/hr/employees/${id}`, { method: 'PATCH', body: payload, token }), (p) =>
+        simMutators.updateEmployee(p, id, payload),
       ),
     decideLeave: (id, status) =>
       runMutation(() => apiRequest(`/hr/leaves/${id}/decision`, { method: 'PATCH', body: { status }, token }), (p) =>
@@ -240,17 +284,20 @@ export function ErpDataProvider({ children }) {
         return res.movements || [];
       }
       const item = simDb.inventory.find((i) => i._id === itemId);
-      return [
-        {
-          _id: 'sim-mov-1',
-          refCode: 'OPEN-SIM',
-          movementType: 'IN',
-          qtyDelta: item?.qty || 0,
-          note: 'Simulated opening balance (Offline Preview)',
-          actorName: 'System Demo',
-          createdAt: new Date().toISOString(),
-        },
-      ];
+      const recorded = (simDb.movements || []).filter((m) => m.item === itemId || m.itemSku === item?.sku);
+      return recorded.length > 0
+        ? recorded
+        : [
+            {
+              _id: 'sim-mov-opening',
+              refCode: 'OPEN-SIM',
+              movementType: 'IN',
+              qtyDelta: item?.qty || 0,
+              note: 'Opening synthetic balance (Offline Preview — no API persistence)',
+              actorName: 'Offline Preview',
+              createdAt: new Date().toISOString(),
+            },
+          ];
     },
   };
 

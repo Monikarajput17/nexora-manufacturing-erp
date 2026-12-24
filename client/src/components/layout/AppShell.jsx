@@ -176,7 +176,7 @@ export default function AppShell() {
         </main>
 
         <footer className="border-t border-slate-800/80 bg-slate-950/60 px-4 py-2.5 text-[11px] text-slate-500 lg:px-6">
-          DEMO ENVIRONMENT — Fictional entity (Nexora Industrial Works, Pune) &amp; synthetic evaluation data only. Not a production-certified system; GST, e-Way Bill, payroll, and PLC telemetry are simulated.
+          Nexora Manufacturing ERP — Self-hosted Express + MongoDB app with synthetic demo dataset. No external banking, statutory payroll, biometric, GST portal, e-Way Bill, or live PLC hardware integrations are included (those views are clearly labeled Simulated / Not Implemented).
         </footer>
       </div>
     </div>

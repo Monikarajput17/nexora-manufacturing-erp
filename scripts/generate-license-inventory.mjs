@@ -10,7 +10,7 @@ const lines = [
   '# Dependency License Inventory',
   '',
   'Generated from `server/package-lock.json` and `client/package-lock.json`.',
-  'Root project packages (`nexora-erp-server`, `nexora-erp-client`) remain `private: true` with no distribution license selected pending owner approval.',
+  'Root project (`Nexora Manufacturing ERP`) is governed by the proprietary commercial software license in `LICENSE.txt`. All third-party open-source dependencies listed below remain governed exclusively by their own respective licenses; `LICENSE.txt` does not override or restrict those licenses.',
   '',
 ];
 

@@ -283,16 +283,16 @@ export default function SettingsPage() {
       </Panel>
 
       <Panel
-        title="External Connectors"
-        subtitle="Non-production demo integrations"
-        action={<SimulatedTag label="All External Connectors Simulated" />}
+        title="External Connectors & Integration Status"
+        subtitle="Transparent status — no external bank, payroll, biometric, tax portal, or hardware APIs are included"
+        action={<SimulatedTag label="No Live External Integrations" />}
       >
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {sys?.simulatedConnectors?.map((c) => (
             <div key={c.id} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-white">{c.name}</span>
-                <SimulatedTag label="Simulated" />
+                <SimulatedTag label={c.status === 'not-implemented' ? 'Not Implemented' : 'Simulated'} />
               </div>
               <p className="mt-2 text-xs text-slate-400">{c.note}</p>
             </div>

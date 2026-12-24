@@ -22,6 +22,7 @@ export default function HrPage() {
   const toast = useToast();
 
   const canAddEmployee = can('admin', 'hr_manager');
+  const canUpdateAttendance = can('admin', 'hr_manager', 'plant_manager');
   const canDecideLeave = can('admin', 'hr_manager', 'plant_manager');
 
   const [open, setOpen] = useState(false);
@@ -83,8 +84,8 @@ export default function HrPage() {
 
       {data.simulatedPayroll && (
         <Panel
-          title="Monthly Payroll Summary"
-          subtitle="Calculated across active synthetic employee records"
+          title="Estimated Monthly CTC Summary"
+          subtitle={data.simulatedPayroll.label}
           action={<SimulatedTag label="Simulated Payroll Run" />}
         >
           <div className="grid gap-4 sm:grid-cols-4">
@@ -97,19 +98,22 @@ export default function HrPage() {
               <div className="mt-1 text-xl font-bold text-white tabular-nums">{formatInr(data.simulatedPayroll.grossMonthlyPayroll)}</div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <div className="text-xs text-slate-400">Est. Deductions</div>
+              <div className="text-xs text-slate-400">Flat 12% Est. Deduction</div>
               <div className="mt-1 text-xl font-bold text-amber-300 tabular-nums">{formatInr(data.simulatedPayroll.estimatedDeductions)}</div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <div className="text-xs text-slate-400">Net Disbursal</div>
+              <div className="text-xs text-slate-400">Illustrative Net Total</div>
               <div className="mt-1 text-xl font-bold text-teal-300 tabular-nums">{formatInr(data.simulatedPayroll.netDisbursal)}</div>
             </div>
           </div>
+          {data.simulatedPayroll.note && (
+            <p className="mt-3 text-[11px] text-amber-200/80">{data.simulatedPayroll.note}</p>
+          )}
         </Panel>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Employee Roster">
+        <Panel title="Employee Roster" subtitle="Manual attendance status updates (no biometric device integration)">
           <DataTable
             rows={data.employees}
             columns={[
@@ -117,7 +121,32 @@ export default function HrPage() {
               { key: 'fullName', label: 'Employee', render: (r) => <div><div className="font-medium text-white">{r.fullName}</div><div className="text-xs text-slate-400">{r.designation}</div></div> },
               { key: 'department', label: 'Dept / Shift', render: (r) => `${r.department} · ${r.shift}` },
               { key: 'attendancePct', label: 'Attendance', render: (r) => `${r.attendancePct}%` },
-              { key: 'attendanceStatus', label: 'Today', render: (r) => <StatusBadge status={r.attendanceStatus} /> },
+              {
+                key: 'attendanceStatus',
+                label: 'Today',
+                render: (r) =>
+                  canUpdateAttendance ? (
+                    <select
+                      aria-label={`Attendance for ${r.fullName}`}
+                      value={r.attendanceStatus}
+                      onChange={async (e) => {
+                        try {
+                          await actions.updateEmployee(r._id, { attendanceStatus: e.target.value });
+                          toast(`Updated attendance for ${r.fullName} to ${e.target.value}`, 'success');
+                        } catch (err) {
+                          toast(err.message, 'error');
+                        }
+                      }}
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                    >
+                      <option value="present">present</option>
+                      <option value="leave">leave</option>
+                      <option value="absent">absent</option>
+                    </select>
+                  ) : (
+                    <StatusBadge status={r.attendanceStatus} />
+                  ),
+              },
             ]}
           />
         </Panel>

@@ -58,9 +58,11 @@ function buildSettingsPayload(doc, cfg) {
       demoLoginEnabled: cfg.enableDemoLogin && !cfg.isProd,
     },
     simulatedConnectors: [
-      { id: 'conn-gst', name: 'GST Portal Sync', status: 'simulated', note: 'Synthetic tax summary only' },
-      { id: 'conn-eway', name: 'e-Way Bill Gateway', status: 'simulated', note: 'Generates SIM-EWB demo references' },
-      { id: 'conn-plc', name: 'Shop-Floor PLC Telemetry', status: 'simulated', note: 'Synthetic machine OEE metrics' },
+      { id: 'conn-gst', name: 'GST Portal Sync', status: 'simulated', note: 'Illustrative 18% GST summary only; no GSTN filing API' },
+      { id: 'conn-eway', name: 'e-Way Bill Gateway', status: 'simulated', note: 'Generates local SIM-EWB demo references only' },
+      { id: 'conn-plc', name: 'Shop-Floor PLC Telemetry', status: 'simulated', note: 'Static synthetic machine OEE metrics; no hardware integration' },
+      { id: 'conn-bank', name: 'Bank & Payment APIs', status: 'not-implemented', note: 'Manual internal invoice settlement records only' },
+      { id: 'conn-payroll', name: 'Payroll & Biometric Sync', status: 'not-implemented', note: 'Manual attendance + flat 12% CTC estimate summary only' },
     ],
   };
 }
@@ -92,7 +94,7 @@ export function createSettingsRouter(cfg) {
           currency: 'INR',
           plants: req.body.plants,
         },
-        { upsert: true, new: true, runValidators: true },
+        { upsert: true, returnDocument: 'after', runValidators: true },
       ).lean();
 
       res.json(buildSettingsPayload(doc, cfg));

@@ -5,6 +5,7 @@ import Capa from '../models/Capa.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
+import { generateDocCode } from '../utils/codeGen.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -54,7 +55,7 @@ router.post(
 
     const inspection = await Inspection.create({
       ...req.body,
-      inspectionNo: `QC-${Math.floor(9200 + Math.random() * 750)}`,
+      inspectionNo: generateDocCode('QC', 4),
       passedCount,
       yieldPct,
       inspectorName: req.user.name,
@@ -79,7 +80,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const capa = await Capa.create({
       ...req.body,
-      capaNo: `CAPA-${Math.floor(310 + Math.random() * 680)}`,
+      capaNo: generateDocCode('CAPA', 3),
       status: 'open',
     });
     res.status(201).json({ capa });

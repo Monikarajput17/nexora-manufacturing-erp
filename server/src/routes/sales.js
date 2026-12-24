@@ -7,6 +7,7 @@ import Invoice from '../models/Invoice.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ApiError, asyncHandler } from '../utils/errors.js';
+import { generateDocCode } from '../utils/codeGen.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -18,6 +19,13 @@ const createCustomerSchema = z.object({
   segment: z.enum(['OEM', 'Industrial', 'Distributor']).default('Industrial'),
   creditLimit: z.coerce.number().min(0).default(2000000),
 });
+
+const updateCustomerSchema = createCustomerSchema
+  .omit({ code: true })
+  .extend({
+    health: z.enum(['strong', 'watch', 'new']).optional(),
+  })
+  .partial();
 
 const createLeadSchema = z.object({
   companyName: z.string().trim().min(2).max(120),
@@ -65,6 +73,20 @@ router.post(
   }),
 );
 
+router.patch(
+  '/customers/:id',
+  requireRole('admin', 'sales_exec'),
+  validate({ body: updateCustomerSchema }),
+  asyncHandler(async (req, res) => {
+    const customer = await Customer.findByIdAndUpdate(req.params.id, req.body, {
+      returnDocument: 'after',
+      runValidators: true,
+    });
+    if (!customer) throw new ApiError(404, 'CUSTOMER_NOT_FOUND', 'Customer not found');
+    res.json({ customer });
+  }),
+);
+
 router.get(
   '/leads',
   asyncHandler(async (_req, res) => {
@@ -80,7 +102,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const lead = await Lead.create({
       ...req.body,
-      leadNo: `LD-${Math.floor(510 + Math.random() * 480)}`,
+      leadNo: generateDocCode('LD', 3),
       ownerName: req.user.name,
     });
     res.status(201).json({ lead });
@@ -124,7 +146,7 @@ router.post(
 
     const totalValue = req.body.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
     const order = await SalesOrder.create({
-      soNumber: `SO-${Math.floor(8200 + Math.random() * 1700)}`,
+      soNumber: generateDocCode('SO', 4),
       customer: customer._id,
       customerName: customer.name,
       lines: req.body.lines,
@@ -171,7 +193,7 @@ router.post(
     const gstAmount = Math.round(subtotal * 0.18);
     const totalAmount = subtotal + gstAmount;
     const invoice = await Invoice.create({
-      invoiceNumber: `INV-2026-${Math.floor(420 + Math.random() * 570)}`,
+      invoiceNumber: generateDocCode('INV-2026', 3),
       customer: order.customer,
       customerName: order.customerName,
       soNumber: order.soNumber,
@@ -183,7 +205,9 @@ router.post(
       dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
 
-    await Customer.findByIdAndUpdate(order.customer, { $inc: { outstandingBalance: totalAmount } });
+    await Customer.findByIdAndUpdate(order.customer, {
+      $inc: { outstandingBalance: totalAmount, ltv: totalAmount },
+    });
     res.status(201).json({ invoice });
   }),
 );

@@ -25,6 +25,8 @@ const workOrderSchema = new mongoose.Schema(
       default: 'queued',
     },
     dueDate: { type: Date, required: true },
+    materialsPosted: { type: Boolean, default: false },
+    finishedGoodsPosted: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

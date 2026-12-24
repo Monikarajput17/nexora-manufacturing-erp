@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, PackageCheck, Trash2, ShoppingBag, Building2, CheckCircle2 } from 'lucide-react';
+import { Plus, PackageCheck, Trash2, ShoppingBag, Building2, CheckCircle2, Pencil } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useErpData } from '../context/ErpDataContext';
 import { useToast } from '../components/ui/Toast';
@@ -33,6 +33,9 @@ export default function ProcurementPage() {
     onTimeRate: 92,
     status: 'active',
   });
+
+  const [editVendor, setEditVendor] = useState(null);
+  const [editVendorForm, setEditVendorForm] = useState({});
 
   const [poOpen, setPoOpen] = useState(false);
   const [poForm, setPoForm] = useState(() => ({
@@ -153,13 +156,60 @@ export default function ProcurementPage() {
             },
             { key: 'totalValue', label: 'Value', render: (r) => <span className="tabular-nums">{formatInr(r.totalValue)}</span> },
             { key: 'eta', label: 'ETA', render: (r) => formatDate(r.eta) },
-            { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'status',
+              label: 'Status',
+              render: (r) =>
+                r.grnPosted || !canWrite ? (
+                  <StatusBadge status={r.status} />
+                ) : (
+                  <select
+                    aria-label={`Status for ${r.poNumber}`}
+                    value={r.status}
+                    onChange={async (e) => {
+                      try {
+                        await actions.updatePurchaseOrderStatus(r._id, e.target.value);
+                        toast(`Updated ${r.poNumber} status to ${e.target.value}`, 'success');
+                      } catch (err) {
+                        toast(err.message, 'error');
+                      }
+                    }}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                  >
+                    <option value="draft">draft</option>
+                    <option value="pending">pending</option>
+                    <option value="approved">approved</option>
+                    <option value="in-transit">in-transit</option>
+                    <option value="cancelled">cancelled</option>
+                  </select>
+                ),
+            },
             {
               key: 'action',
               label: 'GRN / Manage',
               render: (r) =>
                 r.grnPosted ? (
                   <span className="text-xs text-slate-500">Posted</span>
+                ) : r.status === 'cancelled' ? (
+                  canDeletePo ? (
+                    <Button
+                      variant="danger"
+                      className="px-2 py-1 text-xs"
+                      aria-label={`Delete ${r.poNumber}`}
+                      onClick={async () => {
+                        try {
+                          await actions.deletePurchaseOrder(r._id);
+                          toast(`Deleted ${r.poNumber}`, 'info');
+                        } catch (err) {
+                          toast(err.message, 'error');
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-slate-500">Cancelled</span>
+                  )
                 ) : (
                   <div className="flex items-center gap-1.5">
                     {canWrite ? (
@@ -205,9 +255,82 @@ export default function ProcurementPage() {
             { key: 'onTimeRate', label: 'On-Time %', render: (r) => `${r.onTimeRate}%` },
             { key: 'totalSpend', label: 'YTD Spend', render: (r) => formatInr(r.totalSpend) },
             { key: 'status', label: 'Tier', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'action',
+              label: 'Edit',
+              render: (r) =>
+                canWrite ? (
+                  <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
+                    aria-label={`Edit ${r.code}`}
+                    onClick={() => {
+                      setEditVendor(r);
+                      setEditVendorForm({
+                        name: r.name,
+                        city: r.city,
+                        category: r.category,
+                        onTimeRate: r.onTimeRate,
+                        status: r.status,
+                      });
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                ) : (
+                  <span className="text-xs text-slate-500">—</span>
+                ),
+            },
           ]}
         />
       </Panel>
+
+      <Modal open={Boolean(editVendor)} title={`Edit Supplier — ${editVendor?.code || ''}`} onClose={() => setEditVendor(null)}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await actions.updateVendor(editVendor._id, {
+                ...editVendorForm,
+                onTimeRate: Number(editVendorForm.onTimeRate),
+              });
+              toast(`Updated supplier ${editVendorForm.name}`, 'success');
+              setEditVendor(null);
+            } catch (err) {
+              toast(err.message, 'error');
+            }
+          }}
+          className="space-y-3"
+        >
+          <Field label="Supplier Name">
+            <input required value={editVendorForm.name || ''} onChange={(e) => setEditVendorForm({ ...editVendorForm, name: e.target.value })} className={inputClass} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="City">
+              <input required value={editVendorForm.city || ''} onChange={(e) => setEditVendorForm({ ...editVendorForm, city: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Category">
+              <input required value={editVendorForm.category || ''} onChange={(e) => setEditVendorForm({ ...editVendorForm, category: e.target.value })} className={inputClass} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="On-Time %">
+              <input type="number" min="0" max="100" required value={editVendorForm.onTimeRate ?? 90} onChange={(e) => setEditVendorForm({ ...editVendorForm, onTimeRate: e.target.value })} className={inputClass} />
+            </Field>
+            <Field label="Tier Status">
+              <select value={editVendorForm.status || 'active'} onChange={(e) => setEditVendorForm({ ...editVendorForm, status: e.target.value })} className={inputClass}>
+                <option value="preferred">preferred</option>
+                <option value="active">active</option>
+                <option value="watch">watch</option>
+              </select>
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setEditVendor(null)}>Cancel</Button>
+            <Button type="submit">Save Supplier</Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal open={poOpen} title="Issue Purchase Order" onClose={() => setPoOpen(false)}>
         <form onSubmit={handleCreatePo} className="space-y-3">

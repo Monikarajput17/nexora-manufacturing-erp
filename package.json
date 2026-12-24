@@ -2,7 +2,7 @@
   "name": "nexora-manufacturing-demo",
   "version": "1.0.0",
   "private": true,
-  "description": "NEXORA MANUFACTURING ERP DEMO — Independent fictional manufacturing ERP demonstration workspace.",
+  "description": "Nexora Manufacturing ERP — Self-hosted React, Node.js, Express, and MongoDB manufacturing operations app with built-in synthetic demo dataset.",
   "scripts": {
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",

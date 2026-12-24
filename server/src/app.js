@@ -24,13 +24,36 @@ import reportsRoutes from './routes/reports.js';
 export function createApp(cfg = config) {
   const app = express();
 
+  const allowedOrigins = cfg.clientOrigin
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.use(helmet());
-  app.use(cors({ origin: cfg.clientOrigin, credentials: true }));
+  app.use(
+    cors({
+      origin: allowedOrigins.length <= 1 ? allowedOrigins[0] || false : allowedOrigins,
+      credentials: true,
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
 
   if (!cfg.isTest) {
     app.use(morgan('short'));
   }
+
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: cfg.isTest ? 5000 : 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many API requests, please try again later.',
+      },
+    },
+  });
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -48,14 +71,24 @@ export function createApp(cfg = config) {
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
-      service: 'nexora-manufacturing-erp-demo',
+      service: 'nexora-manufacturing-erp',
       company: 'Nexora Industrial Works',
       location: 'Pune, India',
       environment: cfg.nodeEnv,
       demoLoginEnabled: cfg.enableDemoLogin && !cfg.isProd,
+      integrations: {
+        banking: 'not-implemented',
+        payrollProcessing: 'estimate-only',
+        biometricAttendance: 'not-implemented',
+        gstPortal: 'simulated',
+        ewayBill: 'simulated',
+        shopFloorPlc: 'simulated',
+      },
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use('/api', apiLimiter);
 
   app.use('/api/settings', createSettingsRouter(cfg));
   app.use('/api/auth', authLimiter, createAuthRouter(cfg));
